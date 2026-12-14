@@ -45,7 +45,7 @@ Issues and pull requests are welcome. Some ideas:
 
 - Developer ID signing and notarisation, so the app opens without the security step.
 - More test pitches, or a finer test around a dip.
-- A tinnitus-matching mode.
+- Per-app tuning, for example tuning calls differently from music.
 
 ## Licence
 
