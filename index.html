@@ -37,7 +37,7 @@
   .hero h1 { background:linear-gradient(92deg,#fff 0%,#dfe6ff 40%,#b9a8ff 70%,#ff9ee5 100%); -webkit-background-clip:text; background-clip:text; color:transparent; }
   .hero .tag { font-size:17px; color:#d6dbff; margin:0 0 4px; font-weight:600; }
   .hero .sub { color:var(--muted); margin:0; }
-  @media (max-width:560px) { .hero { flex-direction:column; text-align:center; } }
+  @media (max-width:560px) { .hero { flex-direction:column; text-align:center; } .title-row { justify-content:center; } .topbar { order:-1; margin:0 auto 6px; } }
 
   /* Glass cards with a faint spectrum edge */
   .card { position:relative; background:linear-gradient(180deg,var(--card-hi),var(--card)); border:1px solid var(--line);
@@ -86,6 +86,8 @@
   #eqGraph .node { cursor:ns-resize; }
   #eqGraph .node:focus { outline:none; } #eqGraph .node:focus circle.ring { stroke:#fff; stroke-width:2.5; }
   .toolbar { display:grid; grid-template-columns:max-content 1fr; gap:14px 24px; align-items:end; margin:0 0 14px; padding:16px 18px; border-radius:18px; background:rgba(0,0,0,.22); border:1px solid rgba(160,175,255,.12); }
+  .toolbar .seg button { white-space:nowrap; }
+  .toolbar.stack .tb-group { grid-column:1 / -1; } /* three Listen with options leave no room for Style beside them */
   .tb-rule { grid-column:1 / -1; border-top:1px solid rgba(160,175,255,.1); }
   .toolbar #songBtn { width:100%; align-self:center; }
   .tb-group { display:grid; gap:6px; }
@@ -117,7 +119,9 @@
   #pitchGuide td, #pitchGuide th { text-align:left; }
   /* Simple shows only what everyone needs; Advanced adds the per-pitch controls. */
   body:not(.advanced) .adv-only { display:none !important; }
-  .topbar { display:flex; justify-content:flex-end; align-items:center; gap:10px; margin:0 0 6px; }
+  .hero-text { flex:1; min-width:0; }
+  .title-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px; }
+  .topbar { display:flex; align-items:center; gap:10px; margin-left:auto; }
   .topbar .seg { height:34px; padding:2px; } .topbar .seg button { height:28px; font-size:13px; padding:0 12px; }
   dialog#howto { width:min(680px, calc(100vw - 32px)); max-height:calc(100vh - 80px); padding:0; border:1px solid var(--line); border-radius:20px;
     background:#0b0f2e; color:var(--ink); box-shadow:0 30px 80px rgba(0,0,0,.7); }
@@ -142,14 +146,16 @@
 </head>
 <body>
 <main>
-  <div class="topbar">
-    <div class="seg hidden" id="modeSeg" title="Simple keeps it to the essentials. Advanced lets you shape each pitch."><button data-m="simple" class="on">Simple</button><button data-m="advanced">Advanced</button></div>
-    <button class="ghost" id="howToBtn">How to</button>
-  </div>
   <header class="hero">
     <canvas id="crystal" width="264" height="264" aria-hidden="true"></canvas>
-    <div>
-      <h1 id="title">Crystal Spectrum</h1>
+    <div class="hero-text">
+      <div class="title-row">
+        <h1 id="title">Crystal Spectrum</h1>
+        <div class="topbar">
+          <div class="seg hidden" id="modeSeg" title="Simple keeps it to the essentials. Advanced lets you shape each pitch."><button data-m="simple" class="on">Simple</button><button data-m="advanced">Advanced</button></div>
+          <button class="ghost" id="howToBtn">How to</button>
+        </div>
+      </div>
       <p class="tag">Crystal clarity for your ears</p>
       <p class="sub" id="heroSub">A short hearing test for each ear, then a matching EQ for your Mac.</p>
     </div>
@@ -182,15 +188,15 @@
   <section class="card hidden" id="results">
     <h2 id="eqTitle">3. Your EQ</h2>
     <div class="toolbar">
-        <div class="tb-group"><span class="tb-label">Listen with</span>
-          <div class="seg" id="listenSeg"><button data-v="off">Off</button><button data-v="hearing" class="on">Optimized</button><button data-v="mic" hidden>Microphone</button></div>
-        </div>
-        <div class="tb-group"><span class="tb-label">Style</span>
-          <div class="seg" id="styleSeg"><button data-s="accurate" class="on">Accurate</button><button data-s="bass">Deep bass</button><button data-s="sparkle">Sparkle</button><button data-s="both">Bass + sparkle</button></div>
-        </div>
-      <div class="tb-rule"></div>
       <button class="primary" id="songBtn">Play test song</button>
       <div class="tb-strength"><span class="tb-label">Strength</span><input type="range" id="strength" min="0" max="100" value="50"><span id="strengthVal">50%</span></div>
+      <div class="tb-rule"></div>
+      <div class="tb-group"><span class="tb-label">Listen with</span>
+        <div class="seg" id="listenSeg"><button data-v="off">Off</button><button data-v="hearing" class="on">Optimized</button><button data-v="mic" hidden>Microphone</button></div>
+      </div>
+      <div class="tb-group"><span class="tb-label">Style</span>
+        <div class="seg" id="styleSeg"><button data-s="accurate" class="on">Accurate</button><button data-s="bass">Deep bass</button><button data-s="sparkle">Sparkle</button><button data-s="both">Bass + sparkle</button></div>
+      </div>
       <p class="muted small tb-note">Play music and switch between the options. Keep the one that sounds best. <span id="styleNote"></span></p>
     </div>
     <div class="eqpanel"><svg id="eqGraph" viewBox="0 0 700 320" aria-label="EQ curve"></svg></div>
@@ -1065,6 +1071,7 @@ function syncListen() {
     b.classList.toggle('on', b.dataset.v === c);
     if (b.dataset.v === 'mic') b.hidden = !mic;
   });
+  document.querySelector('.toolbar').classList.toggle('stack', !!mic);
   $('micResult').textContent = mic ? `Measured ${new Date(mic.at).toLocaleString()}. The microphone heard ${mic.heard} of ${mic.total} tones clearly.` : '';
   $('micGo').textContent = mic ? 'Measure again' : 'Measure with the microphone';
   levelMatchSong();
