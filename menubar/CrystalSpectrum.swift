@@ -620,6 +620,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
         guard now != expectedDefault, let d = Audio.outputs().first(where: { $0.id == now }) else { return }
         settings.selectedUID = d.uid; Store.save(settings)
         apply()
+        followWindow(d)
     }
 
     /// The app icon's crystal spectrum ring in one colour: pointed shards of uneven length around an empty centre.
@@ -724,7 +725,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
         lastError = nil
         if wasRunning { engine.stop() }
         apply()
-        if settings.enabled, !Store.hasEQ(d.uid) { openSettings(d) }
+        if settings.enabled, !Store.hasEQ(d.uid) { openSettings(d) } else { followWindow(d) }
+    }
+
+    /// An open settings window always shows the device that is playing: switching the output swaps it in place.
+    private func followWindow(_ d: OutputDevice) {
+        if window != nil, windowUID != d.uid { openSettings(d) }
     }
 
     @objc private func toggleLogin() {
@@ -759,6 +765,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
 
     private func openSettings(_ d: OutputDevice) {
         if settings.selectedUID != d.uid { select(d) }
+        let oldFrame = window?.frame // a swap to another device keeps the window where it was
         window?.close()
         windowUID = d.uid
         let state = Store.profileState(d.uid)
@@ -788,7 +795,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
         w.contentView = web
         w.isReleasedWhenClosed = false
         w.delegate = self
-        w.center()
+        if let oldFrame { w.setFrame(oldFrame, display: false) } else { w.center() }
         window = w
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
