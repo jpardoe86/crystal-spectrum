@@ -1085,7 +1085,7 @@ let songBuf = null, songSrc = null, songGain = null;
 // in percent, breath is the noise level, bright scales the upper resonances, low adds a voice an octave down,
 // width detunes the second voice in cents, level in dB, reverb and echo are send amounts. sound picks the
 // instrument (voice, choir, strings or mellow, or several joined with +) and warmth rolls off everything above that frequency.
-const SING = { sound: 'voice', warmth: 16000, pitch: 0, cents: 0, formant: 1, vibrato: 1.2, vibRate: 5.3, scoop: 3, breath: 0.08, bright: 1, low: 0, width: 8.6, level: 0, reverb: 0.45, echo: 0.25 };
+const SING = { sound: 'voice+choir+strings+mellow', warmth: 16000, pitch: 0, cents: 0, formant: 1, vibrato: 1.2, vibRate: 5.3, scoop: 3, breath: 0.08, bright: 1, low: 0, width: 8.6, level: 0, reverb: 0.45, echo: 0.25 };
 async function makeSong(voice0 = SING) {
   const V = { ...SING, ...voice0 };
   const rate = 44100, bpm = 112, beat = 60 / bpm, step = beat / 4, bars = 16;
