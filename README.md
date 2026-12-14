@@ -61,7 +61,7 @@ Laptop speakers are small and uneven. Crystal Spectrum can play tones through ea
 
 ### Simple by default, Advanced when you want it
 
-**Simple** shows just what you need: pick the tuning that sounds best and set how strong it is. Instructions sit behind the **How to** button.
+**Simple** shows just what you need: pick the tuning that sounds best, set how strong it is, and choose a **Style**: **Accurate**, **Deep bass**, **Sparkle** or **Bass + sparkle**, added on top of the tuning for your ears. Instructions sit behind the **How to** button.
 
 **Advanced** lets you shape each pitch yourself. Drag any point on the curve, for both ears or just one, type exact values, set the left-right balance and re-check a single pitch. The **How to** guide explains what each point controls, such as "S and T sounds" or "bass body". If a reading looks wrong, Crystal Spectrum flags it so you can test that pitch again.
 
@@ -146,7 +146,7 @@ Quit Crystal Spectrum from the menu bar and drag it from **Applications** to the
 
 Crystal Spectrum uses Apple's system audio capture (a Core Audio process tap, macOS 14.2 and later). While the tuning is on, it takes the sound every other app plays, mutes the original, applies a peaking filter at each test pitch for each ear, and plays the result on your headphones or speakers. It needs no driver and never uses the microphone for this. macOS shows a purple dot in the menu bar while it runs. When you switch the tuning off or quit, sound goes straight to the device again.
 
-The EQ compares each ear's thresholds to the normal hearing curve (ISO 226), centres each ear on its speech range, and boosts the weaker pitches by a share you set with **Strength**. A matching preamp keeps the peak level below 0 dB.
+The EQ compares each ear's thresholds to the normal hearing curve (ISO 226), centres each ear on its speech range, and boosts the weaker pitches by a share you set with **Strength**. The filter gains are solved so the combined curve passes through each point, rather than neighbouring boosts stacking up. **Style** can add a low shelf (90 Hz) for deep bass, a high shelf (9 kHz) for sparkle, or both, on top of the tuning. A matching preamp keeps the peak level below 0 dB.
 
 - `index.html`: the hearing test, EQ graph, microphone auto-tune and test song. It also runs in a browser on its own, where it previews the EQ and exports a [CamillaDSP](https://github.com/HEnquist/camilladsp) config.
 - `menubar/CrystalSpectrum.swift`: the menu bar app. It shows the page in a window, runs the tuning and stores one profile per device in `~/Library/Application Support/Crystal Spectrum/`.

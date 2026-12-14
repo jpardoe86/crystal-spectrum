@@ -186,6 +186,10 @@
     <div class="row" style="margin:12px 0">
       <label>Strength <input type="range" id="strength" min="0" max="100" value="50"><span id="strengthVal">50%</span></label>
     </div>
+    <div class="row" style="margin:12px 0"><span class="muted">Style</span>
+      <div class="seg" id="styleSeg"><button data-s="accurate" class="on">Accurate</button><button data-s="bass">Deep bass</button><button data-s="sparkle">Sparkle</button><button data-s="both">Bass + sparkle</button></div>
+    </div>
+    <p class="muted small" id="styleNote" style="margin:0 0 8px"></p>
     <div class="row adv-only" style="margin:12px 0">
       <label>Balance <span class="L">Left</span> <input type="range" id="balance" min="-8" max="8" step="0.5" value="0"> <span class="R">Right</span> <span id="balanceVal">centre</span></label>
     </div>
@@ -249,6 +253,7 @@
     <h3>2. Choose a tuning</h3>
     <p>Press <b>Play test song</b>, or play music you know well. Switch between <b>Off</b>, <b>Hearing test</b> and <b>Microphone</b>, and keep the one that sounds best. All three play at the same loudness, so the louder one does not win just for being louder.</p>
     <p>Raise <b>Strength</b> until voices sound clear. If anything sounds sharp, thin or tiring, lower it.</p>
+    <p><b>Style</b> adds a taste on top of the tuning for your ears. <b>Accurate</b> adds nothing. <b>Deep bass</b> lifts the low end, <b>Sparkle</b> lifts the very top, and <b>Bass + sparkle</b> does a little of both.</p>
     <h3>3. Speakers: the microphone auto-tune</h3>
     <p>For laptop speakers, <b>Measure with the microphone</b> plays tones and listens with the built-in microphone. It measures the speakers, not your hearing, so it can sound different from the hearing test. Keep the room quiet and sit back. The volume is set to half while it measures.</p>
     <h3>4. Advanced: shape each pitch</h3>
@@ -349,9 +354,9 @@ let saveTimer = null;
 function saveToApp(now) {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    const state = { results, strength: +$('strength').value, balance: +$('balance').value, adjust, mic, source, view };
+    const state = { results, strength: +$('strength').value, balance: +$('balance').value, adjust, mic, source, view, style };
     const msg = { type: 'save', state };
-    if (results && isComplete()) { const { gains, pre } = computeGains(strength()); msg.yaml = yaml(gains, pre); }
+    if (results && isComplete()) { const { filt, pre } = computeGains(strength()); msg.yaml = yaml(filt, pre); }
     post(msg);
     if (bypass) sendCompare();
   }, now ? 0 : 350);
@@ -522,10 +527,20 @@ function computeGains(strength, src = source) {
       gains[e][f] = Math.round(Math.min(MAX_BOOST + FINE_MAX, Math.max(-FINE_MAX, total)) * 10) / 10;
     }
   }
-  const peak = Math.max(0, ...FREQS.flatMap(f => [gains.L[f], gains.R[f]]));
+  // Neighbouring filters overlap, so setting each one to its point's value would stack up and overshoot
+  // (three +10 dB points side by side made a +16 dB hump). Solve for the filter gains whose combined curve
+  // passes through every point instead. Some filters may then cut a little, to cancel a neighbour's spill.
+  const filt = { L: {}, R: {} };
+  for (const e of ['L', 'R']) {
+    for (const f of FREQS) filt[e][f] = gains[e][f];
+    for (let it = 0; it < 40; it++) for (const f of FREQS) filt[e][f] += 0.6 * (gains[e][f] - curveDb(filt[e], f));
+    for (const f of FREQS) filt[e][f] = Math.round(filt[e][f] * 10) / 10;
+  }
+  let peak = 0;
+  for (const e of ['L', 'R']) for (let i = 0; i <= 80; i++) peak = Math.max(peak, curveDb(filt[e], 20 * Math.pow(1000, i / 80), style));
   const preamp = -Math.round((peak + 1) * 10) / 10, bal = +$('balance').value;
   // Balance only ever turns the louder side down, so it can never cause clipping.
-  return { gains, auto, preamp, pre: { L: preamp + Math.min(0, -bal), R: preamp + Math.min(0, bal) } };
+  return { gains, filt, auto, preamp, pre: { L: preamp + Math.min(0, -bal), R: preamp + Math.min(0, bal) } };
 }
 
 function qFor(i) {
@@ -541,11 +556,13 @@ function strength() { return $('strength').value / 100; }
 
 function renderResults(now) {
   show('results'); show('check'); show('modeSeg'); if (!APP || (PROFILE && PROFILE.kind === 'speakers')) show('micCard'); show('preview'); show('export');
-  const { gains, auto, preamp, pre } = computeGains(strength());
+  const { gains, filt, auto, preamp, pre } = computeGains(strength());
   const bal = +$('balance').value;
   $('balanceVal').textContent = bal === 0 ? 'centre' : `${Math.abs(bal)} dB ${bal > 0 ? 'right' : 'left'}`;
   $('strengthVal').textContent = $('strength').value + '%';
-  lastEQ = { gains, auto }; drawGraph(); renderSpikes(); levelMatchSong();
+  $('styleSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.s === style));
+  $('styleNote').textContent = STYLE_NOTES[style];
+  lastEQ = { gains, filt, auto }; drawGraph(); renderSpikes(); levelMatchSong();
   renderPitchTable(gains, pre);
   // Silent rounds check for guessing: some rounds play nothing, and a "heard" there means a guess.
   const n = results.catchTrials, fa = results.falseAlarms;
@@ -554,8 +571,8 @@ function renderResults(now) {
     : `${n} rounds played no beep, and you said you heard one ${fa === 1 ? 'once' : fa + ' times'}. ${fa / n > 0.2 ? 'That is a lot, so some results may be guesses. Consider redoing the test.' : 'A few is normal.'}`;
   const when = new Date(results.at).toLocaleString(undefined, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   $('saved').textContent = `Hearing test taken ${when}. ${check}`;
-  $('yaml').value = yaml(gains, pre);
-  updatePreviewFilters(gains, pre);
+  $('yaml').value = yaml(filt, pre);
+  updatePreviewFilters(filt, pre);
   if (APP) saveToApp(now === true);
 }
 
@@ -587,7 +604,7 @@ const sign = v => (v > 0 ? '+' : '') + v.toFixed(1) + ' dB';
 // ---------- EQ graph (drag the points to fine tune) ----------
 // Draws the real response of the filters the app runs, on a log frequency scale, one curve per ear.
 // Each numbered point is one band; dragging it changes that band's fine-tune offset.
-const G = { W: 700, H: 320, l: 40, r: 14, t: 26, b: 24, fMin: 100, fMax: 16000, dbMin: -8, dbMax: 16, fs: 48000 };
+const G = { W: 700, H: 320, l: 40, r: 14, t: 26, b: 24, fMin: 30, fMax: 18000, dbMin: -8, dbMax: 16, fs: 48000 };
 const EAR_COL = { L: '#38d9ff', R: '#ff5cc8' };
 let lastEQ = null, editEar = 'B', drag = null, lastPress = { f: null, at: 0 };
 
@@ -605,9 +622,28 @@ function peakDb(f, f0, q, gain) {
   const mag = k => Math.hypot(k[0] + k[1] * Math.cos(w) + k[2] * Math.cos(2 * w), k[1] * Math.sin(w) + k[2] * Math.sin(2 * w));
   return 20 * Math.log10(mag(b) / mag(a));
 }
-function curveDb(gains, f) {
+// RBJ shelf filters, the same ones the app runs: [b0, b1, b2] and [a0, a1, a2].
+function shelf(type, f0, gain) {
+  const A = Math.pow(10, gain / 40), w0 = 2 * Math.PI * f0 / G.fs, c = Math.cos(w0), al = Math.sin(w0) / (2 * STYLE_Q), r = 2 * Math.sqrt(A) * al, s = type === 'low' ? 1 : -1;
+  return [[A * ((A + 1) - s * (A - 1) * c + r), s * 2 * A * ((A - 1) - s * (A + 1) * c), A * ((A + 1) - s * (A - 1) * c - r)],
+          [(A + 1) + s * (A - 1) * c + r, -s * 2 * ((A - 1) + s * (A + 1) * c), (A + 1) + s * (A - 1) * c - r]];
+}
+function shelfDb(f, type, f0, gain) {
+  const [b, a] = shelf(type, f0, gain), w = 2 * Math.PI * f / G.fs;
+  const mag = k => Math.hypot(k[0] + k[1] * Math.cos(w) + k[2] * Math.cos(2 * w), k[1] * Math.sin(w) + k[2] * Math.sin(2 * w));
+  return 20 * Math.log10(mag(b) / mag(a));
+}
+// Style presets: broad shelves laid over the ear tuning. Accurate adds nothing.
+const STYLES = { accurate: { low: 0, high: 0 }, bass: { low: 6, high: 0 }, sparkle: { low: 0, high: 4.5 }, both: { low: 5, high: 3.5 } };
+const STYLE_LOW_F = 90, STYLE_HIGH_F = 9000, STYLE_Q = 0.71;
+const STYLE_NOTES = { accurate: 'Just the tuning for your ears, nothing added.', bass: 'Adds 6 dB of deep bass below about 90 Hz.',
+  sparkle: 'Adds 4.5 dB of air and shimmer above about 9 kHz.', both: 'Adds 5 dB of deep bass and 3.5 dB of sparkle on top.' };
+let style = 'accurate';
+function curveDb(gains, f, st = null) {
   let s = 0;
   FREQS.forEach((f0, i) => { if (Math.abs(gains[f0]) >= 0.1) s += peakDb(f, f0, qFor(i), gains[f0]); });
+  if (st && STYLES[st].low) s += shelfDb(f, 'low', STYLE_LOW_F, STYLES[st].low);
+  if (st && STYLES[st].high) s += shelfDb(f, 'high', STYLE_HIGH_F, STYLES[st].high);
   return s;
 }
 const editable = e => view === 'advanced' && listenChoice() !== 'off' && (editEar === 'B' || editEar === e);
@@ -623,9 +659,9 @@ function drawGraph() {
   let s = '<defs><filter id="glow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
     + ['L', 'R'].map(e => `<linearGradient id="fill${e}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${EAR_COL[e]}" stop-opacity=".35"/><stop offset="1" stop-color="${EAR_COL[e]}" stop-opacity="0"/></linearGradient>`).join('') + '</defs>';
   // Grid: faint minor lines, labelled major lines, a brighter 0 dB line.
-  for (const f of [300, 400, 600, 700, 800, 900, 3000, 4000, 6000, 7000, 8000, 9000])
+  for (const f of [30, 40, 60, 70, 80, 90, 300, 400, 600, 700, 800, 900, 3000, 4000, 6000, 7000, 8000, 9000])
     s += `<line x1="${gx(f)}" x2="${gx(f)}" y1="${G.t}" y2="${G.H - G.b}" stroke="rgba(140,150,255,.07)"/>`;
-  for (const f of [100, 200, 500, 1000, 2000, 5000, 10000]) {
+  for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) {
     s += `<line x1="${gx(f)}" x2="${gx(f)}" y1="${G.t}" y2="${G.H - G.b}" stroke="rgba(140,150,255,.13)"/>`;
     s += `<text x="${gx(f)}" y="${G.H - 7}" text-anchor="middle" font-size="11" fill="#8790c4">${fLabel(f)}</text>`;
   }
@@ -639,7 +675,7 @@ function drawGraph() {
   const order = editEar === 'L' ? ['R', 'L'] : ['L', 'R'];
   for (const e of order) {
     const pts = [];
-    for (let i = 0; i <= 240; i++) { const f = G.fMin * Math.pow(G.fMax / G.fMin, i / 240); pts.push([gx(f), gy(curveDb(gains[e], f))]); }
+    for (let i = 0; i <= 240; i++) { const f = G.fMin * Math.pow(G.fMax / G.fMin, i / 240); pts.push([gx(f), gy(curveDb(off ? flat[e] : lastEQ.filt[e], f, off ? null : style))]); }
     const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
     const op = editable(e) ? 1 : 0.35;
     s += `<path d="${line} L ${gx(G.fMax)} ${gy(0)} L ${gx(G.fMin)} ${gy(0)} Z" fill="url(#fill${e})" opacity="${op}"/>`;
@@ -764,14 +800,19 @@ function renderSpikes() {
 }
 
 // ---------- Export ----------
-function yaml(gains, pre) {
+function yaml(gains, pre, flatStyle = false) {
   const dev = ($('device').value || 'Headphones').replace(/"/g, '');
   let out = `# Crystal Spectrum EQ, made ${new Date().toISOString().slice(0, 10)}, strength ${$('strength').value}%\n`;
   const rate = (PROFILE && PROFILE.rate) || 44100;
   // Rate adjust keeps BlackHole and the output device's clocks in step, so long sessions never click.
   out += `devices:\n  samplerate: ${rate}\n  chunksize: 1024\n  enable_rate_adjust: true\n  capture:\n    type: CoreAudio\n    channels: 2\n    device: "BlackHole 2ch"\n  playback:\n    type: CoreAudio\n    channels: 2\n    device: "${dev}"\n`;
   out += `filters:\n  preamp_L:\n    type: Gain\n    parameters:\n      gain: ${pre.L}\n  preamp_R:\n    type: Gain\n    parameters:\n      gain: ${pre.R}\n`;
-  const names = { L: ['preamp_L'], R: ['preamp_R'] };
+  const names = { L: ['preamp_L'], R: ['preamp_R'] }, sty = flatStyle ? STYLES.accurate : STYLES[style];
+  for (const [n, type, f, g] of [['style_low', 'Lowshelf', STYLE_LOW_F, sty.low], ['style_high', 'Highshelf', STYLE_HIGH_F, sty.high]]) {
+    if (!g) continue;
+    out += `  ${n}:\n    type: Biquad\n    parameters:\n      type: ${type}\n      freq: ${f}\n      q: ${STYLE_Q}\n      gain: ${g}\n`;
+    names.L.push(n); names.R.push(n);
+  }
   for (const e of ['L', 'R']) FREQS.forEach((f, i) => {
     if (Math.abs(gains[e][f]) < 0.1) return;
     const n = `${e}_${f}`; names[e].push(n);
@@ -792,6 +833,7 @@ function buildChain() {
     let node = pre[c];
     split.connect(pre[c], c);
     FREQS.forEach((f, i) => { const b = a.createBiquadFilter(); b.type = 'peaking'; b.frequency.value = f; b.Q.value = qFor(i); node.connect(b); node = b; filters[c].push(b); });
+    for (const [type, f] of [['lowshelf', STYLE_LOW_F], ['highshelf', STYLE_HIGH_F]]) { const b = a.createBiquadFilter(); b.type = type; b.frequency.value = f; node.connect(b); node = b; filters[c].push(b); }
     node.connect(merge, 0, c);
   }
   const bypass = a.createGain(), wet = a.createGain(), input = a.createGain();
@@ -802,7 +844,8 @@ function buildChain() {
 }
 function updatePreviewFilters(gains, pre) {
   if (!chain) return;
-  ['L', 'R'].forEach((e, c) => { chain.pre[c].gain.value = Math.pow(10, pre[e] / 20); FREQS.forEach((f, i) => chain.filters[c][i].gain.value = gains[e][f]); });
+  ['L', 'R'].forEach((e, c) => { chain.pre[c].gain.value = Math.pow(10, pre[e] / 20); FREQS.forEach((f, i) => chain.filters[c][i].gain.value = gains[e][f]);
+    chain.filters[c][FREQS.length].gain.value = STYLES[style].low; chain.filters[c][FREQS.length + 1].gain.value = STYLES[style].high; });
 }
 function setEq(on) {
   eqOn = on; $('toggle').textContent = 'EQ: ' + (on ? 'on' : 'off');
@@ -813,7 +856,7 @@ function setEq(on) {
 }
 function startSource(node) {
   stopSource(); if (!chain) buildChain();
-  const { gains, pre } = computeGains(strength()); updatePreviewFilters(gains, pre); setEq(eqOn);
+  const { filt, pre } = computeGains(strength()); updatePreviewFilters(filt, pre); setEq(eqOn);
   src = node; src.connect(chain.input); src.start();
 }
 function stopSource() { if (src) { try { src.stop(); } catch {} src.disconnect(); src = null; } }
@@ -984,13 +1027,13 @@ function listenChoice() { return !tuningOn || bypass ? 'off' : source; }
  * lift, so Off stays centred; only the Balance setting differs between them.
  */
 function loudness(v) {
-  const { gains, pre, preamp } = computeGains(strength(), v);
+  const { filt: gains, pre, preamp } = computeGains(strength(), v);
   let lift = 0;
   for (const e of ['L', 'R']) {
     let sum = 0, wsum = 0;
     for (let i = 0; i <= 60; i++) {
       const f = 60 * Math.pow(200, i / 60), w = f <= 1000 ? 1 : 1000 / f;
-      sum += w * Math.pow(10, curveDb(gains[e], f) / 10); wsum += w;
+      sum += w * Math.pow(10, curveDb(gains[e], f, style) / 10); wsum += w;
     }
     lift += 10 * Math.log10(sum / wsum) / 2;
   }
@@ -1000,7 +1043,7 @@ function loudness(v) {
 function offYaml() {
   const zero = { L: {}, R: {} }; for (const f of FREQS) zero.L[f] = zero.R[f] = 0;
   const l = loudness(source);
-  return yaml(zero, { L: Math.round(l.L * 10) / 10, R: Math.round(l.R * 10) / 10 });
+  return yaml(zero, { L: Math.round(l.L * 10) / 10, R: Math.round(l.R * 10) / 10 }, true);
 }
 function sendCompare() { if (APP && results && isComplete()) post(bypass ? { type: 'compare', off: true, yaml: offYaml() } : { type: 'compare', off: false }); }
 function syncListen() {
@@ -1031,20 +1074,20 @@ $('listenSeg').addEventListener('click', evt => {
 });
 
 // ---------- Test song ----------
-// A 34-second loop made in the page, so it needs no file and has no copyright. It is built sample by sample
+// A 9-second intro, then a 34-second loop, made in the page, so it needs no file and has no copyright. It is built sample by sample
 // the way a producer's synths work: band-limited oscillators, plucked-string and FM models, real filters,
 // a kick that ducks the bass and pads, glass chimes and glissandos, reverb and a ping-pong echo. Each part covers a range:
-// sub bass and kick 35-120 Hz, bass 80-500 Hz, pads and electric piano 150 Hz-4 kHz, sung "ah" 200 Hz-4 kHz,
+// sub pedal and sub drops 22-110 Hz, kick 45-180 Hz, bass 80-500 Hz, pads and electric piano 150 Hz-4 kHz, sung "ah" 200 Hz-4 kHz,
 // plucks, bells and glass chimes 500 Hz-12 kHz, snare and clap 1-9 kHz, hi-hats, shaker, ride and crash 6-18 kHz.
 let songBuf = null, songSrc = null, songGain = null;
 async function makeSong() {
   const rate = 44100, bpm = 112, beat = 60 / bpm, step = beat / 4, bars = 16;
-  const N = Math.round(bars * 16 * step * rate), T = N + rate * 5; // 5 s of tail, folded back onto the start so it loops
+  const N = Math.round(bars * 16 * step * rate), TAIL = rate * 5; // the loop's 5 s of tail fold back onto its start
+  const introBars = 4, I = Math.round(introBars * 16 * step * rate);
   let seed = 7;
   const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2147483648 - 1; // same song every time
-  const bus = () => [new Float32Array(T), new Float32Array(T)];
-  const dry = bus(), wet = bus(), dryD = bus(), wetD = bus(), echo = bus(); // D: ducked by the kick
-  const duck = new Float32Array(T).fill(1);
+  let T, dry, wet, dryD, wetD, echo, duck; // D: ducked by the kick
+  const fresh = len => { T = len; const bus = () => [new Float32Array(T), new Float32Array(T)]; dry = bus(); wet = bus(); dryD = bus(); wetD = bus(); echo = bus(); duck = new Float32Array(T).fill(1); };
   const S = s => Math.round(s * rate), mtof = m => 440 * Math.pow(2, (m - 69) / 12);
   const pan = p => [Math.cos((p + 1) * Math.PI / 4) * Math.SQRT2, Math.sin((p + 1) * Math.PI / 4) * Math.SQRT2];
   // Writes one mono voice: fn(n) gives the sample n samples after t0. sends: [[bus, amount], ...].
@@ -1074,7 +1117,7 @@ async function makeSong() {
     // Short and tight, with a beater click, so it punches through instead of blurring into the bass.
     let ph = 0; const cl = svf();
     voice(dry, t, 0.5, 0, n => {
-      const s = n / rate, f = 50 + 130 * Math.exp(-s * 35) + 120 * Math.exp(-s * 300);
+      const s = n / rate, f = 45 + 135 * Math.exp(-s * 35) + 120 * Math.exp(-s * 300);
       ph += f / rate;
       const body = Math.sin(2 * Math.PI * ph) * Math.exp(-s * 6), click = cl(rnd(), 3500, 0.8, 1) * Math.exp(-s * 160) * 0.9;
       return Math.tanh(2.2 * body) * 0.95 + click;
@@ -1191,13 +1234,42 @@ async function makeSong() {
     }, [[wet, 0.45], [echo, 0.25]]);
   };
 
-  // Arrangement: 4 bars intro, then the groove, the sung line from bar 9, everything from bar 13.
+  // Sub pedal: a pure sine an octave under the bass (22-33 Hz), felt more than heard, swelling in slowly.
+  const subPedal = (t, m, dur, vel, b = dryD) => {
+    const f = mtof(m); let ph = 0;
+    voice(b, t, dur + 0.3, 0, n => { const s = n / rate; ph += f / rate; return Math.sin(2 * Math.PI * ph) * vel * Math.min(1, s / 0.4) * (s > dur ? Math.max(0, 1 - (s - dur) / 0.3) : 1); });
+  };
+  // Sub drop: a deep sine sweep from 110 Hz down to 28 Hz, the classic lead-in to a new section.
+  const subDrop = (t, dur) => {
+    let ph = 0;
+    voice(dry, t, dur, 0, n => { const s = n / rate, f = 28 + 82 * Math.exp(-s / dur * 4); ph += f / rate; return Math.tanh(1.4 * Math.sin(2 * Math.PI * ph)) * 0.55 * Math.min(1, s / 0.01) * Math.pow(1 - s / dur, 0.6); });
+  };
   const chords = [[57, 60, 64, 67, 71], [53, 57, 60, 64], [48, 55, 60, 62, 64], [55, 59, 62, 64]]; // Am9 Fmaj7 Cadd9 G6
   const roots = [33, 29, 36, 31];
+  const arp = [0, 2, 4, 1, 3, 2, 4, 1, 0, 3, 2, 4, 1, 3, 4, 2];
+
+  // Mixes the buses: echo, kick ducking, then reverb in an offline audio graph. Returns [left, right].
+  const mixdown = async () => {
+    { const d = S(beat * 0.75), pl = new Float32Array(T), pr = new Float32Array(T), lpl = svf(), lpr = svf(); // ping-pong echo, darker each repeat
+      for (let i = d; i < T; i++) { pl[i] = lpl((echo[0][i - d] + echo[1][i - d]) * 0.5 + 0.45 * pr[i - d], 5000, 0.7, 0); pr[i] = lpr(0.45 * pl[i - d], 5000, 0.7, 0); }
+      for (let i = 0; i < T; i++) { dry[0][i] += pl[i] * 0.5; dry[1][i] += pr[i] * 0.5; wet[0][i] += pl[i] * 0.25; wet[1][i] += pr[i] * 0.25; } }
+    for (let c = 0; c < 2; c++) for (let i = 0; i < T; i++) { dry[c][i] += dryD[c][i] * duck[i]; wet[c][i] += wetD[c][i] * duck[i]; }
+    const a = new OfflineAudioContext(2, T, rate);
+    const toBuf = b => { const x = a.createBuffer(2, T, rate); x.copyToChannel(b[0], 0); x.copyToChannel(b[1], 1); return x; };
+    const ir = a.createBuffer(2, S(3.6), rate); seed = 99; // the same room for the intro and the loop
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c), lp = svf(); for (let i = S(0.018); i < d.length; i++) { const s = i / rate; d[i] = lp(rnd(), 12000 * Math.exp(-s * 0.9) + 2500, 0.7, 0) * Math.exp(-s * 1.9); } }
+    const conv = a.createConvolver(); conv.buffer = ir; const wg = a.createGain(); wg.gain.value = 0.6; conv.connect(wg); wg.connect(a.destination);
+    const sd = a.createBufferSource(); sd.buffer = toBuf(dry); sd.connect(a.destination); sd.start();
+    const sw = a.createBufferSource(); sw.buffer = toBuf(wet); sw.connect(conv); sw.start();
+    const out = await a.startRendering();
+    return [out.getChannelData(0), out.getChannelData(1)];
+  };
+
+  // ---- The loop: the groove from bar 1, the sung line from bar 9, everything from bar 13.
+  fresh(N + TAIL);
   // Bass line: step, length, interval above the root. 'lead' walks into the next chord's root from a tone above.
   const bassLine = [[0, 2, 0], [3, 1, 12], [4, 2, 0], [6, 1, 7], [8, 2, 0], [10, 1, 12], [11, 1, 7], [12, 2, 0], [14, 1, 7], [15, 1, 'lead']];
   let prevBass = roots[0];
-  const arp = [0, 2, 4, 1, 3, 2, 4, 1, 0, 3, 2, 4, 1, 3, 4, 2];
   for (let bar = 0; bar < bars; bar++) {
     const t = bar * 16 * step, ch = chords[bar % 4], sec = bar >> 2, at = st => t + st * step;
     pad(t, ch, 16 * step);
@@ -1210,6 +1282,8 @@ async function makeSong() {
     // Every fourth bar ends with a glass glissando climbing two octaves into the next section.
     if (bar % 4 === 3) for (let k = 0; k < 16; k++) chime(at(8) + k * step / 2, ch[k % ch.length] + 24 + 12 * Math.floor(k / ch.length) % 36, 0.02 + 0.002 * k, -0.7 + k * 0.09, 1.4);
     const root = roots[bar % 4], next = roots[(bar + 1) % 4];
+    if (sec >= 2) subPedal(t, root - 12, 15.5 * step, 0.32);
+    if (bar === 7 || bar === 11) subDrop(at(12), 4 * step);
     if (sec === 0) { bass(t, root, 6 * step, prevBass); bass(at(8), root, 6 * step); bass(at(14), root + 12, step * 1.8); prevBass = root + 12; }
     else for (const [st, l, iv] of bassLine) { const m = iv === 'lead' ? next + 2 : root + iv; bass(at(st), m, l * step * 0.85, Math.abs(m - prevBass) === 12 ? prevBass : m); prevBass = m; }
     for (let st = 0; st < 16; st++) {
@@ -1234,26 +1308,27 @@ async function makeSong() {
                   [14,0,1,392],[14,1,1,440],[14,2,2,523.25],[15,0,3,493.88]];
   for (const [bar, b0, n, f] of melody) { const t = (bar * 4 + b0) * beat; sing(t, f, n * beat, -0.2, 1); sing(t, f, n * beat, 0.2, 1.005); }
 
-  // Ping-pong echo on a dotted eighth, darker on each repeat.
-  { const d = S(beat * 0.75), pl = new Float32Array(T), pr = new Float32Array(T), lpl = svf(), lpr = svf();
-    for (let i = d; i < T; i++) { pl[i] = lpl((echo[0][i - d] + echo[1][i - d]) * 0.5 + 0.45 * pr[i - d], 5000, 0.7, 0); pr[i] = lpr(0.45 * pl[i - d], 5000, 0.7, 0); }
-    for (let i = 0; i < T; i++) { dry[0][i] += pl[i] * 0.5; dry[1][i] += pr[i] * 0.5; wet[0][i] += pl[i] * 0.25; wet[1][i] += pr[i] * 0.25; } }
-  for (let c = 0; c < 2; c++) for (let i = 0; i < T; i++) { dry[c][i] += dryD[c][i] * duck[i]; wet[c][i] += wetD[c][i] * duck[i]; }
+  const [loopL, loopR] = await mixdown();
 
-  // Reverb and gentle glue compression in an offline audio graph.
-  const a = new OfflineAudioContext(2, T, rate);
-  const toBuf = b => { const x = a.createBuffer(2, T, rate); x.copyToChannel(b[0], 0); x.copyToChannel(b[1], 1); return x; };
-  const ir = a.createBuffer(2, S(3.6), rate);
-  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c), lp = svf(); for (let i = S(0.018); i < d.length; i++) { const s = i / rate; d[i] = lp(rnd(), 12000 * Math.exp(-s * 0.9) + 2500, 0.7, 0) * Math.exp(-s * 1.9); } }
-  const comp = a.destination;
-  const conv = a.createConvolver(); conv.buffer = ir; const wg = a.createGain(); wg.gain.value = 0.6; conv.connect(wg); wg.connect(comp);
-  const sd = a.createBufferSource(); sd.buffer = toBuf(dry); sd.connect(comp); sd.start();
-  const sw = a.createBufferSource(); sw.buffer = toBuf(wet); sw.connect(conv); sw.start();
-  const out = await a.startRendering();
+  // ---- The intro, played once: pads and glass swell over a deep sub, chimes gather, a sweep and a glass run
+  // climb, and a sub drop lands on the loop's first beat.
+  fresh(I + TAIL);
+  for (let bar = 0; bar < introBars; bar++) {
+    const t = bar * 16 * step, ch = chords[bar], at = st => t + st * step;
+    pad(t, ch, 16 * step); glass(t, ch, 16 * step);
+    subPedal(t, roots[bar] - 12, 15.8 * step, 0.18 + 0.06 * bar, dry);
+    if (bar >= 2) bass(t, roots[bar], 14 * step);
+    bell(t, ch[ch.length - 1] + 24, 0.05, 0.35);
+    for (let k = 0; k <= bar * 2 + 1; k++) chime(at((k * 5 + bar * 3) % 16), ch[(k * 2 + bar) % ch.length] + (k % 2 ? 36 : 24), 0.03, ((k * 3 + bar) % 7) / 3.5 - 0.85);
+    if (bar >= 1) for (let st = 0; st < 16; st += 2) pluck(at(st), ch[arp[st] % ch.length] + 12, 0.06 + 0.04 * bar, st % 4 ? 0.35 : -0.35);
+    if (bar === 3) { riser(t, 16 * step); for (let k = 0; k < 16; k++) chime(at(8) + k * step / 2, ch[k % ch.length] + 24 + 12 * Math.floor(k / ch.length) % 36, 0.02 + 0.002 * k, -0.7 + k * 0.09, 1.4); subDrop(at(12), 4 * step); }
+  }
+  const [introL, introR] = await mixdown();
 
-  // Fold the tail onto the start, cut to whole bars, then a soft limiter to a peak of -1 dB.
-  const ctx2 = audio(), loop = ctx2.createBuffer(2, N, rate); let peak = 0;
-  for (let c = 0; c < 2; c++) { const src = out.getChannelData(c), dst = loop.getChannelData(c); for (let i = 0; i < N; i++) { dst[i] = src[i] + (i < T - N ? src[N + i] : 0); peak = Math.max(peak, Math.abs(dst[i])); } }
+  // Fold the loop's tail onto its start, so it loops without a seam.
+  const ctx2 = audio(), loop = ctx2.createBuffer(2, N, rate), intro = ctx2.createBuffer(2, I + TAIL, rate); let peak = 0;
+  [loopL, loopR].forEach((src, c) => { const dst = loop.getChannelData(c); for (let i = 0; i < N; i++) { dst[i] = src[i] + (i < TAIL ? src[N + i] : 0); peak = Math.max(peak, Math.abs(dst[i])); } });
+  intro.copyToChannel(introL, 0); intro.copyToChannel(introR, 1);
   // Glue compressor (3:1 above -18 dB, 10 ms attack, 200 ms release), run round the loop twice so its state at
   // the loop point is the same as everywhere else, then a soft limiter to a peak of -1 dB.
   const L = loop.getChannelData(0), R = loop.getChannelData(1), att = Math.exp(-1 / (0.01 * rate)), rel = Math.exp(-1 / (0.2 * rate));
@@ -1265,7 +1340,14 @@ async function makeSong() {
   let p2 = 0; for (let i = 0; i < N; i++) { L[i] *= gain[i]; R[i] *= gain[i]; p2 = Math.max(p2, Math.abs(L[i]), Math.abs(R[i])); }
   const drive = 1.6 / (p2 || 1), norm = 0.89 / Math.tanh(1.6);
   for (const d of [L, R]) for (let i = 0; i < N; i++) d[i] = Math.tanh(d[i] * drive) * norm;
-  return loop;
+  // The intro gets the same compressor and limiter settings, so the two meet at the same loudness.
+  const IL = intro.getChannelData(0), IR = intro.getChannelData(1); env = 0;
+  for (let i = 0; i < IL.length; i++) {
+    const x = Math.max(Math.abs(IL[i]), Math.abs(IR[i])) / (peak || 1), c = x > env ? att : rel; env = c * env + (1 - c) * x;
+    const db = 20 * Math.log10(env + 1e-9), g = db > -18 ? Math.pow(10, -(db + 18) * (1 - 1 / 3) / 20) : 1;
+    IL[i] = Math.tanh(IL[i] * g * drive) * norm; IR[i] = Math.tanh(IR[i] * g * drive) * norm;
+  }
+  return { intro, loop, introSecs: I / rate };
 }
 // Matches loudness across Off, hearing test and microphone, so the louder option never wins by being louder.
 function levelMatchSong() {
@@ -1280,7 +1362,10 @@ async function playSong() {
   try {
     const a = audio(); if (a.state !== 'running') await a.resume();
     if (!songBuf) songBuf = await makeSong();
-    const s = a.createBufferSource(); s.buffer = songBuf; s.loop = true;
+    const intro = a.createBufferSource(), loop = a.createBufferSource(), mix = a.createGain();
+    intro.buffer = songBuf.intro; loop.buffer = songBuf.loop; loop.loop = true; intro.connect(mix); loop.connect(mix);
+    const t0 = a.currentTime + 0.05;
+    const s = { start() { intro.start(t0); loop.start(t0 + songBuf.introSecs); }, stop() { for (const n of [intro, loop]) try { n.stop(); } catch {} }, connect: n => mix.connect(n), disconnect: () => mix.disconnect() };
     if (APP) { songGain = a.createGain(); s.connect(songGain); songGain.connect(a.destination); songGain.connect(songAnalyser()); levelMatchSong(); s.start(); songSrc = s; }
     else { startSource(s); s.connect(songAnalyser()); songSrc = s; } // the browser page runs its own EQ copy, which already level-matches
   } finally { $('songBtn').disabled = false; $('songBtn').textContent = songSrc ? 'Stop test song' : 'Play test song'; }
@@ -1405,6 +1490,12 @@ function setMode(m, persist) {
   else try { localStorage.setItem('crystalSpectrumMode', view); } catch {}
 }
 $('modeSeg').addEventListener('click', evt => { const b = evt.target.closest('button'); if (b) setMode(b.dataset.m, true); });
+$('styleSeg').addEventListener('click', evt => {
+  const b = evt.target.closest('button'); if (!b) return;
+  style = b.dataset.s;
+  if (!APP) try { localStorage.setItem('crystalSpectrumStyle', style); } catch {}
+  renderResults();
+});
 $('howToBtn').onclick = () => $('howto').showModal();
 $('howToClose').onclick = () => $('howto').close();
 $('howto').addEventListener('click', evt => { if (evt.target === $('howto')) $('howto').close(); }); // click outside closes
@@ -1425,6 +1516,7 @@ if (APP && PROFILE) {
   if (st.mic) mic = st.mic;
   if (st.source === 'mic' && st.mic) source = 'mic';
   if (st.view) setMode(st.view);
+  if (STYLES[st.style]) style = st.style;
   $('device').value = PROFILE.device;
   $('heroSub').innerHTML = 'Tuning <b></b>. A short hearing test for each ear, then a matching EQ.'; $('heroSub').querySelector('b').textContent = PROFILE.device;
   showTuning(PROFILE.enabled !== false);
@@ -1435,7 +1527,7 @@ if (APP && PROFILE) {
     $('prepVolume').textContent = 'Set the headphones\' own EQ to flat. The volume has been set to half for the test. Do not change it until the test is done.';
   }
 }
-if (!APP) { try { setMode(localStorage.getItem('crystalSpectrumMode')); } catch {} }
+if (!APP) { try { setMode(localStorage.getItem('crystalSpectrumMode')); const s = localStorage.getItem('crystalSpectrumStyle'); if (STYLES[s]) style = s; } catch {} }
 if (results && isComplete()) {
   $('start').textContent = 'Redo the hearing test';
   if (APP) { $('setup').classList.add('compact'); $('setup').parentNode.appendChild($('setup')); $('eqTitle').textContent = 'Your EQ'; }

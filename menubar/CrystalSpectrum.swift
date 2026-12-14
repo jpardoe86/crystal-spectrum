@@ -191,11 +191,12 @@ enum Store {
 
 /// One tuning file, read from the EQ file the page writes: a gain and a list of peaking filters per ear.
 struct EQFile {
-    struct Band { let freq: Double; let q: Double; let gain: Double }
+    enum Kind { case peaking, lowShelf, highShelf }
+    struct Band { let freq: Double; let q: Double; let gain: Double; var kind: Kind = .peaking }
     var preamp: [Double] = [0, 0]          // dB, left and right
     var bands: [[Band]] = [[], []]
 
-    /// Reads the small EQ file format the page writes (a CamillaDSP config): Gain and Peaking filters,
+    /// Reads the small EQ file format the page writes (a CamillaDSP config): Gain, Peaking and shelf filters,
     /// and a pipeline that says which filters run on channel 0 (left) and 1 (right).
     static func load(_ url: URL) -> EQFile? {
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
@@ -228,8 +229,9 @@ struct EQFile {
                 guard let f = filters[n] else { continue }
                 let p = f.p
                 if f.type == "Gain" { eq.preamp[c] += Double(p["gain"] ?? "") ?? 0 }
-                else if f.type == "Biquad", p["type"] == "Peaking", let fr = Double(p["freq"] ?? ""), let q = Double(p["q"] ?? ""), let g = Double(p["gain"] ?? "") {
-                    eq.bands[c].append(Band(freq: fr, q: q, gain: g))
+                else if f.type == "Biquad", let fr = Double(p["freq"] ?? ""), let q = Double(p["q"] ?? ""), let g = Double(p["gain"] ?? "") {
+                    let kind: Kind? = ["Peaking": .peaking, "Lowshelf": .lowShelf, "Highshelf": .highShelf][p["type"] ?? ""]
+                    if let kind { eq.bands[c].append(Band(freq: fr, q: q, gain: g, kind: kind)) }
                 }
             }
         }
@@ -252,10 +254,15 @@ final class Coefficients {
         for ch in 0..<2 {
             for b in eq.bands[ch].prefix(Self.maxBands) where b.freq < rate / 2 {
                 let A = pow(10, b.gain / 40), w0 = 2 * Double.pi * b.freq / rate, alpha = sin(w0) / (2 * b.q), cw = cos(w0)
-                let a0 = 1 + alpha / A
+                var bb = [1 + alpha * A, -2 * cw, 1 - alpha * A], aa = [1 + alpha / A, -2 * cw, 1 - alpha / A]
+                if b.kind != .peaking { // RBJ shelves; s flips the formulas between low and high
+                    let s = b.kind == .lowShelf ? 1.0 : -1.0, r = 2 * sqrt(A) * alpha
+                    bb = [A * ((A + 1) - s * (A - 1) * cw + r), s * 2 * A * ((A - 1) - s * (A + 1) * cw), A * ((A + 1) - s * (A - 1) * cw - r)]
+                    aa = [(A + 1) + s * (A - 1) * cw + r, -s * 2 * ((A - 1) + s * (A + 1) * cw), (A + 1) + s * (A - 1) * cw - r]
+                }
                 let k = (ch * Self.maxBands + n[ch]) * 5
-                c[k] = Float((1 + alpha * A) / a0); c[k + 1] = Float(-2 * cw / a0); c[k + 2] = Float((1 - alpha * A) / a0)
-                c[k + 3] = Float(-2 * cw / a0); c[k + 4] = Float((1 - alpha / A) / a0)
+                c[k] = Float(bb[0] / aa[0]); c[k + 1] = Float(bb[1] / aa[0]); c[k + 2] = Float(bb[2] / aa[0])
+                c[k + 3] = Float(aa[1] / aa[0]); c[k + 4] = Float(aa[2] / aa[0])
                 n[ch] += 1
             }
         }
