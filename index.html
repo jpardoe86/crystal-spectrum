@@ -1083,8 +1083,9 @@ let songBuf = null, songSrc = null, songGain = null;
 // The sung line's settings. pitch in semitones, cents for fine tuning, formant scales the vowel resonances
 // (below 1 sounds deeper and darker), vibrato in percent at vibRate Hz, scoop is the slide up into each note
 // in percent, breath is the noise level, bright scales the upper resonances, low adds a voice an octave down,
-// width detunes the second voice in cents, level in dB, reverb and echo are send amounts.
-const SING = { pitch: 0, cents: 0, formant: 1, vibrato: 1.2, vibRate: 5.3, scoop: 3, breath: 0.08, bright: 1, low: 0, width: 8.6, level: 0, reverb: 0.45, echo: 0.25 };
+// width detunes the second voice in cents, level in dB, reverb and echo are send amounts. sound picks the
+// instrument (voice, choir, strings or mellow) and warmth rolls off everything above that frequency.
+const SING = { sound: 'voice', warmth: 16000, pitch: 0, cents: 0, formant: 1, vibrato: 1.2, vibRate: 5.3, scoop: 3, breath: 0.08, bright: 1, low: 0, width: 8.6, level: 0, reverb: 0.45, echo: 0.25 };
 async function makeSong(voice0 = SING) {
   const V = { ...SING, ...voice0 };
   const rate = 44100, bpm = 112, beat = 60 / bpm, step = beat / 4, bars = 16;
@@ -1230,7 +1231,7 @@ async function makeSong(voice0 = SING) {
   // Sung "ah": a breathy sawtooth with vibrato and a small scoop into each note, shaped by four vowel resonances.
   const formants = [[800, 80, 1], [1150, 90, 0.5], [2900, 120, 0.25], [3900, 130, 0.12]];
   const sing = (t, f, dur, p, det, gain = 1) => {
-    const fs = formants.map(() => svf()), br = svf(); let ph = 0;
+    const fs = formants.map(() => svf()), br = svf(), lp = svf(); let ph = 0;
     const fm = formants.map(([fc, bw, g], j) => [fc * V.formant, fc / bw, g * (j >= 2 ? V.bright : 1)]);
     const amp = 0.85 * gain * Math.pow(10, V.level / 20), vib = V.vibrato / 100, sc = V.scoop / 100;
     voice(dry, t, dur + 0.25, p, n => {
@@ -1238,8 +1239,38 @@ async function makeSong(voice0 = SING) {
       ph = (ph + fr / rate) % 1;
       const src = saw(ph, fr / rate) * 0.8 + rnd() * V.breath;
       let y = 0; for (let j = 0; j < 4; j++) y += fs[j](src, fm[j][0], fm[j][1], 1) * fm[j][2];
-      return (y * 1.6 + br(rnd(), 6000, 0.8, 1) * 0.03 * V.breath / 0.08) * Math.min(1, s / 0.07) * (s > dur ? Math.max(0, 1 - (s - dur) / 0.25) : 1) * amp;
+      const out = (y * 1.6 + br(rnd(), 6000, 0.8, 1) * 0.03 * V.breath / 0.08) * Math.min(1, s / 0.07) * (s > dur ? Math.max(0, 1 - (s - dur) / 0.25) : 1) * amp;
+      return V.warmth < 15999 ? lp(out, V.warmth, 0.7, 0) : out;
     }, [[wet, V.reverb], [echo, V.echo]]);
+  };
+  // Warm lead sounds, each read from a single-cycle wavetable per note. Every harmonic is weighted by the sound's
+  // spectral shape, so there is no buzzy sawtooth for resonances to pick out and nothing tinny above the shape.
+  const LEADS = {
+    choir: { voices: 4, atk: 0.14, rel: 0.4, gain: 0.35, env: hz => { const F = V.formant; return 1 / (1 + ((hz - 420 * F) / 160) ** 2) + 0.55 / (1 + ((hz - 820 * F) / 200) ** 2) + 0.12 * V.bright / (1 + ((hz - 2700 * F) / 400) ** 2) + 0.05; } },
+    strings: { voices: 6, atk: 0.3, rel: 0.5, gain: 0.36, env: hz => (1 + 0.5 / (1 + ((hz - 450 * V.formant) / 250) ** 2)) / (1 + (hz / (2400 * V.bright)) ** 2) },
+    mellow: { voices: 2, atk: 0.03, rel: 0.25, gain: 0.33, env: hz => 1 / (1 + (hz / (1400 * V.bright)) ** 2) / Math.pow(Math.max(1, hz / (200 * V.formant)), 0.5) },
+  };
+  const tables = new Map();
+  const table = f => {
+    const key = f.toFixed(3); if (tables.has(key)) return tables.get(key);
+    const n = 2048, w = new Float32Array(n + 1), env = LEADS[V.sound].env, top = Math.min(2 * V.warmth, rate * 0.45);
+    for (let k = 1; k * f < top; k++) { const a = env(k * f) / k / (1 + (k * f / V.warmth) ** 4), p0 = k * 0.7; for (let i = 0; i < n; i++) w[i] += a * Math.sin(2 * Math.PI * k * i / n + p0); }
+    let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(w[i])); for (let i = 0; i < n; i++) w[i] /= m || 1; w[n] = w[0];
+    tables.set(key, w); return w;
+  };
+  // A small ensemble on each note: detuned across the width, spread across the stereo field, each with its own vibrato.
+  const ens = (t, f, dur, gain = 1) => {
+    const Ld = LEADS[V.sound], tb = table(f), nv = Ld.voices, amp = Ld.gain * gain * Math.pow(10, V.level / 20) / Math.sqrt(nv), vib = V.vibrato / 100, sc = V.scoop / 100;
+    for (let j = 0; j < nv; j++) {
+      const spread = nv === 1 ? 0 : j / (nv - 1) * 2 - 1, det = Math.pow(2, spread * V.width / 1200), vr = V.vibRate * (1 + 0.07 * spread), vp = (j * 0.37) % 1;
+      let ph = (j * 0.618) % 1;
+      voice(dry, t + j * 0.006, dur + Ld.rel * 1.6, spread * 0.6, n => {
+        const s = n / rate, fr = f * det * (1 + vib * Math.sin(2 * Math.PI * (vr * s + vp)) * Math.min(1, s / 0.4)) * (1 - sc * Math.exp(-s * 25));
+        ph += fr / rate; ph -= Math.floor(ph);
+        const x = ph * 2048, i = x | 0, v = tb[i] + (tb[i + 1] - tb[i]) * (x - i);
+        return v * Math.min(1, s / Ld.atk) * (s > dur ? Math.exp(-(s - dur) / Ld.rel * 3) : 1) * amp;
+      }, [[wet, V.reverb], [echo, V.echo]]);
+    }
   };
 
   // Sub pedal: a pure sine an octave under the bass (22-33 Hz), felt more than heard, swelling in slowly.
@@ -1317,6 +1348,7 @@ async function makeSong(voice0 = SING) {
   const tr = Math.pow(2, (V.pitch + V.cents / 100) / 12), wide = Math.pow(2, V.width / 1200);
   for (const [bar, b0, n, f0] of melody) {
     const t = (bar * 4 + b0) * beat, f = f0 * tr;
+    if (V.sound !== 'voice') { ens(t, f, n * beat); if (V.low > 0) ens(t, f / 2, n * beat, V.low); continue; }
     sing(t, f, n * beat, -0.2, 1); sing(t, f, n * beat, 0.2, wide);
     if (V.low > 0) sing(t, f / 2, n * beat, 0, 1.002, V.low);
   }
