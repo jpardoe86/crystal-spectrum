@@ -1,4 +1,4 @@
-// Crystal Spectrum: a menu bar app that switches per-ear tuning on and off, picks the output device,
+// Crystal Spectrum: a menu bar app that switches the tuning on and off, picks the output device,
 // and opens the hearing test or fine-tune page for each device.
 // Sound path when tuning is on: every app -> system audio tap (apps muted) -> per-ear EQ in this app -> chosen device.
 // Needs macOS 14.2 for process taps and the System Audio Recording permission, never the microphone.
@@ -511,7 +511,7 @@ final class DeviceRow: NSView {
 final class SwitchRow: NSView {
     init(on: Bool, target: AnyObject, action: Selector) {
         super.init(frame: NSRect(x: 0, y: 0, width: 280, height: 34))
-        let label = NSTextField(labelWithString: "Ear tuning")
+        let label = NSTextField(labelWithString: "Crystal Spectrum")
         label.font = .systemFont(ofSize: 13, weight: .semibold)
         label.frame = NSRect(x: 14, y: 8, width: 180, height: 18)
         addSubview(label)
@@ -663,7 +663,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
         let active = settings.enabled && engine.isRunning
         button.image = Self.menuBarIcon
         button.appearsDisabled = !active
-        button.toolTip = active ? "Ear tuning on" : "Ear tuning off"
+        button.toolTip = active ? "Crystal Spectrum is on" : "Crystal Spectrum is off"
     }
 
     // MARK: Menu

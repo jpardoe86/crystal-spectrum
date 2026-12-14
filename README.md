@@ -132,7 +132,7 @@ No. Crystal Spectrum lowers the overall level by the same amount it lifts the qu
 Any headphones or speakers your Mac can play through: wired, Bluetooth, AirPods, USB and built-in speakers. Turn off any EQ in the headphones' own app before the test.
 
 **How do I turn it off?**
-Click the ear icon and switch **Ear tuning** off. Sound goes straight to your headphones again.
+Click the ear icon and switch **Crystal Spectrum** off. Sound goes straight to your headphones again.
 
 **Does it use the microphone?**
 Only for the optional speaker auto-tune, after you press its button, for about 40 seconds. The tuning itself uses macOS system audio capture, which shows a purple dot in the menu bar while it runs.
