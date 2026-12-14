@@ -1,6 +1,6 @@
 # Third-party software
 
-Ear Tuner's release bundles these programs unchanged. Each runs as its own program and keeps its own licence.
+Crystal Spectrum's release bundles these programs unchanged. Each runs as its own program and keeps its own licence.
 
 | Program | Version | Licence | Source |
 |---|---|---|---|

@@ -1,14 +1,14 @@
 #!/bin/bash
-# Installs the latest Ear Tuner release into /Applications and opens it.
-# Usage: curl -fsSL https://raw.githubusercontent.com/jpardoe86/ear-tuner/main/install.sh | bash
+# Installs the latest Crystal Spectrum release into /Applications and opens it.
+# Usage: curl -fsSL https://raw.githubusercontent.com/jpardoe86/crystal-spectrum/main/install.sh | bash
 set -euo pipefail
 
-URL="https://github.com/jpardoe86/ear-tuner/releases/latest/download/Ear-Tuner.zip"
-APP_NAME="Ear Tuner.app"
+URL="https://github.com/jpardoe86/crystal-spectrum/releases/latest/download/Crystal-Spectrum.zip"
+APP_NAME="Crystal Spectrum.app"
 
-if [[ "$(uname)" != "Darwin" ]]; then echo "Ear Tuner runs on macOS only."; exit 1; fi
+if [[ "$(uname)" != "Darwin" ]]; then echo "Crystal Spectrum runs on macOS only."; exit 1; fi
 major=$(sw_vers -productVersion | cut -d. -f1)
-if (( major < 13 )); then echo "Ear Tuner needs macOS 13 (Ventura) or later. This Mac has $(sw_vers -productVersion)."; exit 1; fi
+if (( major < 13 )); then echo "Crystal Spectrum needs macOS 13 (Ventura) or later. This Mac has $(sw_vers -productVersion)."; exit 1; fi
 
 # /Applications when it is writable, otherwise the user's own Applications folder.
 DEST="/Applications"
@@ -16,19 +16,19 @@ DEST="/Applications"
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-echo "Downloading Ear Tuner..."
-curl -fsSL "$URL" -o "$TMP/Ear-Tuner.zip"
-ditto -x -k "$TMP/Ear-Tuner.zip" "$TMP"
+echo "Downloading Crystal Spectrum..."
+curl -fsSL "$URL" -o "$TMP/Crystal-Spectrum.zip"
+ditto -x -k "$TMP/Crystal-Spectrum.zip" "$TMP"
 
 # Quit a running copy before replacing it.
-osascript -e 'quit app "Ear Tuner"' >/dev/null 2>&1 || true
+osascript -e 'quit app "Crystal Spectrum"' >/dev/null 2>&1 || true
 sleep 1
 rm -rf "$DEST/$APP_NAME"
-ditto "$TMP/Ear Tuner/$APP_NAME" "$DEST/$APP_NAME"
+ditto "$TMP/Crystal Spectrum/$APP_NAME" "$DEST/$APP_NAME"
 # The app is not signed with an Apple Developer ID. Clearing the download flag lets it open
 # without the "Open Anyway" step, for this copy only.
 xattr -dr com.apple.quarantine "$DEST/$APP_NAME" 2>/dev/null || true
 
-echo "Installed in $DEST. Opening Ear Tuner..."
+echo "Installed in $DEST. Opening Crystal Spectrum..."
 open "$DEST/$APP_NAME"
-echo "Look for the ear icon in the menu bar. On first launch Ear Tuner offers to install its sound driver."
+echo "Look for the ear icon in the menu bar. On first launch Crystal Spectrum offers to install its sound driver."

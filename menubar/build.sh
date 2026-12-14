@@ -1,10 +1,10 @@
 #!/bin/bash
-# Builds Ear Tuner.app (default ~/Applications) from EarTuner.swift, the tuner page, CamillaDSP and the BlackHole installer.
-# Usage: menubar/build.sh [path/to/Ear Tuner.app]
+# Builds Crystal Spectrum.app (default ~/Applications) from CrystalSpectrum.swift, the tuner page, CamillaDSP and the BlackHole installer.
+# Usage: menubar/build.sh [path/to/Crystal Spectrum.app]
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(dirname "$HERE")"
-APP="${1:-$HOME/Applications/Ear Tuner.app}"
+APP="${1:-$HOME/Applications/Crystal Spectrum.app}"
 BUILD="$HERE/build"
 mkdir -p "$BUILD"
 # CamillaDSP is downloaded once from its GitHub release and joined into one binary for Apple silicon and Intel.
@@ -18,14 +18,15 @@ if [[ ! -x "$ROOT/bin/camilladsp" ]]; then
   lipo -create "$BUILD/cdsp/camilladsp-aarch64" "$BUILD/cdsp/camilladsp-amd64" -output "$ROOT/bin/camilladsp"
 fi
 for arch in arm64 x86_64; do
-  swiftc -O -target "$arch-apple-macos13.0" -o "$BUILD/EarTuner-$arch" "$HERE/EarTuner.swift" -framework Cocoa -framework WebKit -framework CoreAudio -framework ServiceManagement
+  swiftc -O -target "$arch-apple-macos13.0" -o "$BUILD/CrystalSpectrum-$arch" "$HERE/CrystalSpectrum.swift" -framework Cocoa -framework WebKit -framework CoreAudio -framework ServiceManagement
 done
-lipo -create "$BUILD/EarTuner-arm64" "$BUILD/EarTuner-x86_64" -output "$BUILD/EarTuner"
+lipo -create "$BUILD/CrystalSpectrum-arm64" "$BUILD/CrystalSpectrum-x86_64" -output "$BUILD/CrystalSpectrum"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BUILD/EarTuner" "$APP/Contents/MacOS/EarTuner"
+cp "$BUILD/CrystalSpectrum" "$APP/Contents/MacOS/CrystalSpectrum"
 cp "$ROOT/index.html" "$APP/Contents/Resources/index.html"
 cp "$ROOT/bin/camilladsp" "$APP/Contents/Resources/camilladsp"
 cp "$ROOT/pkg/BlackHole2ch-0.7.1.pkg" "$APP/Contents/Resources/BlackHole2ch.pkg"
+cp "$HERE/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 cp "$HERE/Info.plist" "$APP/Contents/Info.plist"
 codesign --force --deep --sign - "$APP"
 echo "Built $APP"

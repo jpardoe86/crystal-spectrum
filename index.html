@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ear Tuner</title>
+<title>Crystal Spectrum</title>
 <style>
   :root { --bg:#f6f5f2; --card:#fff; --ink:#1d1d1f; --muted:#6e6e73; --line:#e3e1dc; --accent:#2f6fde; --left:#2f6fde; --right:#d9573b; }
   @media (prefers-color-scheme: dark) { :root { --bg:#141416; --card:#1e1e21; --ink:#f2f2f2; --muted:#9a9aa0; --line:#2e2e33; --accent:#5b8ff0; --left:#5b8ff0; --right:#ee7a5f; } }
@@ -51,7 +51,7 @@
 </head>
 <body>
 <main>
-  <h1 id="title">Ear Tuner</h1>
+  <h1 id="title">Crystal Spectrum</h1>
   <p class="muted">A short hearing test for each ear, then a matching EQ for your Mac.</p>
 
   <section class="card" id="setup">
@@ -110,7 +110,7 @@
 
   <section class="card hidden" id="micCard">
     <h2>Auto-tune with the microphone</h2>
-    <p>Ear Tuner plays a short tone at 22 pitches through each speaker and listens with your Mac's built-in microphone. It then builds an EQ that evens out the speakers. It takes about 40 seconds.</p>
+    <p>Crystal Spectrum plays a short tone at 22 pitches through each speaker and listens with your Mac's built-in microphone. It then builds an EQ that evens out the speakers. It takes about 40 seconds.</p>
     <p class="muted">This measures the speakers, not your hearing, so the two tunings can sound different. Keep the room quiet, sit back, and leave the laptop open as you normally use it. The volume is set to half while it measures.</p>
     <div class="row"><button class="primary" id="micGo">Measure with the microphone</button></div>
     <p class="status small" id="micStatus" style="margin-top:12px;font-size:15px"></p>
@@ -172,7 +172,7 @@
     <h2>5. Use it on the Mac</h2>
     <label style="margin-bottom:12px">Headphone name <input type="text" id="device" value="" placeholder="As shown in Sound settings"></label>
     <div class="row"><button class="primary" id="download">Download EQ file</button><button id="copy">Copy</button></div>
-    <p class="muted" style="margin-top:12px">This is a <a href="https://github.com/HEnquist/camilladsp">CamillaDSP</a> config for your headphones. The easiest way to use it is the Ear Tuner Mac app, which runs the test and the tuning for you from the menu bar.</p>
+    <p class="muted" style="margin-top:12px">This is a <a href="https://github.com/HEnquist/camilladsp">CamillaDSP</a> config for your headphones. The easiest way to use it is the Crystal Spectrum Mac app, which runs the test and the tuning for you from the menu bar.</p>
     <textarea id="yaml" readonly></textarea>
   </section>
 </main>
@@ -188,9 +188,9 @@ const MAX_BOOST = 10, MAX_CUT = 0; // boost-only: never cut pitches an ear hears
 const FINE_MAX = 6; // fine-tune sliders move each pitch up to 6 dB either way
 const SPEECH = [500, 1000, 2000, 3000];
 const $ = id => document.getElementById(id);
-// Inside the Ear Tuner menu bar app the page talks to the app instead of the browser's storage.
+// Inside the Crystal Spectrum menu bar app the page talks to the app instead of the browser's storage.
 const APP = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tuner);
-const PROFILE = window.__earTuner || null; // { device, rate, kind: 'headphones' | 'speakers', state }
+const PROFILE = window.__crystalSpectrum || null; // { device, rate, kind: 'headphones' | 'speakers', state }
 const post = msg => { if (APP) window.webkit.messageHandlers.tuner.postMessage(msg); };
 let adjust = { L: {}, R: {} };
 
@@ -226,11 +226,11 @@ let mode = 'full', swap = false, steps = [], stepIdx = 0, total = 0, done = 0, s
 
 function load() {
   if (APP) return PROFILE && PROFILE.state ? PROFILE.state.results || null : null;
-  try { return JSON.parse(localStorage.getItem('earTuner') || 'null'); } catch { return null; }
+  try { return JSON.parse(localStorage.getItem('crystalSpectrum') || 'null'); } catch { return null; }
 }
 function save() {
   if (APP) return saveToApp();
-  try { localStorage.setItem('earTuner', JSON.stringify(results)); } catch {}
+  try { localStorage.setItem('crystalSpectrum', JSON.stringify(results)); } catch {}
 }
 // Sends the whole profile, plus the EQ file once the test is complete. Debounced so slider drags send one update.
 let saveTimer = null;
@@ -614,7 +614,7 @@ function renderSpikes() {
 // ---------- Export ----------
 function yaml(gains, pre) {
   const dev = ($('device').value || 'Headphones').replace(/"/g, '');
-  let out = `# Ear Tuner EQ, made ${new Date().toISOString().slice(0, 10)}, strength ${$('strength').value}%\n`;
+  let out = `# Crystal Spectrum EQ, made ${new Date().toISOString().slice(0, 10)}, strength ${$('strength').value}%\n`;
   const rate = (PROFILE && PROFILE.rate) || 44100;
   // Rate adjust keeps BlackHole and the output device's clocks in step, so long sessions never click.
   out += `devices:\n  samplerate: ${rate}\n  chunksize: 1024\n  enable_rate_adjust: true\n  capture:\n    type: CoreAudio\n    channels: 2\n    device: "BlackHole 2ch"\n  playback:\n    type: CoreAudio\n    channels: 2\n    device: "${dev}"\n`;
@@ -704,7 +704,7 @@ async function measureMic() {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   } catch (e) {
-    micStatus(`The microphone is not available (${e.name}). Allow Ear Tuner in System Settings, Privacy & Security, Microphone, then try again.`);
+    micStatus(`The microphone is not available (${e.name}). Allow Crystal Spectrum in System Settings, Privacy & Security, Microphone, then try again.`);
     $('micGo').disabled = false; return;
   }
   stopSong();
@@ -969,7 +969,7 @@ $('start').onclick = () => {
   if (!$('start').textContent.startsWith('Continue')) results = null;
   $('start').textContent = 'Start again'; startTest();
 };
-$('reset').onclick = () => { try { localStorage.removeItem('earTuner'); } catch {} results = null; location.reload(); };
+$('reset').onclick = () => { try { localStorage.removeItem('crystalSpectrum'); } catch {} results = null; location.reload(); };
 $('yes').onclick = () => answer(true); $('no').onclick = () => answer(false);
 $('replay').onclick = play;
 $('back').onclick = back;
@@ -1004,7 +1004,7 @@ function isComplete() { return countDone() === 2 * ORDER.length; }
 $('tuneReset').onclick = () => { adjust = { L: {}, R: {} }; renderResults(); };
 let tuningOn = true;
 function showTuning(on) { tuningOn = on; if ($('micGo')) syncListen(); }
-window.earTunerState = s => showTuning(!!s.enabled); // the app calls this when tuning is switched anywhere
+window.crystalSpectrumState = s => showTuning(!!s.enabled); // the app calls this when tuning is switched anywhere
 if (APP && PROFILE) {
   document.body.classList.add('app');
   const st = PROFILE.state || {};
@@ -1014,7 +1014,7 @@ if (APP && PROFILE) {
   if (st.mic) mic = st.mic;
   if (st.source === 'mic' && st.mic) source = 'mic';
   $('device').value = PROFILE.device;
-  $('title').textContent = `Ear Tuner · ${PROFILE.device}`;
+  $('title').textContent = `Crystal Spectrum · ${PROFILE.device}`;
   showTuning(PROFILE.enabled !== false);
   if (PROFILE.kind === 'speakers') {
     $('prepWhere').textContent = 'Sit somewhere quiet, centred in front of the laptop, about an arm\'s length away. Keep your head still during the test.';

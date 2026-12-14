@@ -1,38 +1,38 @@
-EAR TUNER - HOW TO INSTALL
+CRYSTAL SPECTRUM - HOW TO INSTALL
 
-Ear Tuner tunes your Mac's sound to your hearing. It runs a short hearing test
+Crystal Spectrum tunes your Mac's sound to your hearing. It runs a short hearing test
 for each ear, then adjusts your headphones or speakers to match. It works on
 any Mac with macOS 13 (Ventura) or later.
 
-1. Drag "Ear Tuner.app" into your Applications folder.
+1. Drag "Crystal Spectrum.app" into your Applications folder.
 
-2. Open it. macOS blocks it the first time, because Ear Tuner is not from the
+2. Open it. macOS blocks it the first time, because Crystal Spectrum is not from the
    App Store. To allow it:
 
    macOS 15 (Sequoia) or later:
-   a. Double-click Ear Tuner. A message says Apple could not verify it.
+   a. Double-click Crystal Spectrum. A message says Apple could not verify it.
       Click Done.
    b. Open System Settings, then Privacy & Security.
-   c. Scroll down to the message about Ear Tuner and click Open Anyway.
+   c. Scroll down to the message about Crystal Spectrum and click Open Anyway.
    d. Enter your password, then click Open Anyway again.
 
    macOS 13 or 14:
-   a. In Applications, hold Control and click Ear Tuner, then click Open.
+   a. In Applications, hold Control and click Crystal Spectrum, then click Open.
    b. Click Open again in the message.
 
    You only need to do this once.
 
-3. Install the sound driver. On first launch Ear Tuner offers to install a
+3. Install the sound driver. On first launch Crystal Spectrum offers to install a
    free sound driver called BlackHole, which it needs to pass your sound
    through the tuning. Click Install the driver and follow the installer.
    You can also install it later from the ear icon in the menu bar.
 
-4. Do the hearing test. Ear Tuner opens a setup window for your current
+4. Do the hearing test. Crystal Spectrum opens a setup window for your current
    headphones or speakers. Follow the steps in a quiet room.
 
 USING IT
 
-Ear Tuner lives in the menu bar at the top right of the screen, under the ear
+Crystal Spectrum lives in the menu bar at the top right of the screen, under the ear
 icon. Click the icon to:
 - Switch the tuning on or off.
 - Choose which headphones or speakers to play through.
@@ -41,4 +41,4 @@ icon. Click the icon to:
 
 Each pair of headphones and the laptop speakers get their own test and tuning.
 
-To remove Ear Tuner, quit it from the menu bar and drag it to the Bin.
+To remove Crystal Spectrum, quit it from the menu bar and drag it to the Bin.

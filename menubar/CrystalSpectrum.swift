@@ -1,4 +1,4 @@
-// Ear Tuner: a menu bar app that switches per-ear tuning on and off, picks the output device,
+// Crystal Spectrum: a menu bar app that switches per-ear tuning on and off, picks the output device,
 // and opens the hearing test or fine-tune page for each device.
 // Sound path when tuning is on: Mac -> BlackHole 2ch -> CamillaDSP (per-device EQ) -> chosen device.
 import Cocoa
@@ -150,7 +150,7 @@ struct Settings: Codable {
 
 enum Store {
     static let dir: URL = {
-        let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Ear Tuner")
+        let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Crystal Spectrum")
         try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
         return d
     }()
@@ -333,7 +333,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
         }
         Audio.listen(kAudioHardwarePropertyDefaultOutputDevice) { [weak self] in self?.defaultChanged() }
         apply()
-        // `open -a "Ear Tuner" --args --settings` opens the current device's window straight away.
+        // `open -a "Crystal Spectrum" --args --settings` opens the current device's window straight away.
         if CommandLine.arguments.contains("--settings"), let d = currentDevice() { openSettings(d) }
         else if firstRun { welcome() }
         if CommandLine.arguments.contains("--show-menu") {
@@ -407,7 +407,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
     private func updateIcon() {
         guard let button = statusItem?.button else { return }
         let active = settings.enabled && engine.isRunning
-        button.image = NSImage(systemSymbolName: "ear", accessibilityDescription: "Ear Tuner")
+        button.image = NSImage(systemSymbolName: "ear", accessibilityDescription: "Crystal Spectrum")
         button.image?.isTemplate = true
         button.appearsDisabled = !active
         button.toolTip = active ? "Ear tuning on" : "Ear tuning off"
@@ -449,7 +449,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(login)
-        let quit = NSMenuItem(title: "Quit Ear Tuner", action: #selector(quit), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit Crystal Spectrum", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
     }
@@ -496,14 +496,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
     private func welcome() {
         NSApp.activate(ignoringOtherApps: true)
         let a = NSAlert()
-        a.messageText = "Welcome to Ear Tuner"
+        a.messageText = "Welcome to Crystal Spectrum"
         if Audio.blackHole() == nil {
-            a.informativeText = "Ear Tuner lives in the menu bar, under the ear icon. It tunes your Mac's sound to your hearing.\n\nIt needs a free sound driver called BlackHole to pass your sound through the tuning. Install it now? macOS asks for your password. You can start the hearing test while it installs."
+            a.informativeText = "Crystal Spectrum lives in the menu bar, under the ear icon. It tunes your Mac's sound to your hearing.\n\nIt needs a free sound driver called BlackHole to pass your sound through the tuning. Install it now? macOS asks for your password. You can start the hearing test while it installs."
             a.addButton(withTitle: "Install the driver")
             a.addButton(withTitle: "Later")
             if a.runModal() == .alertFirstButtonReturn { installDriver() }
         } else {
-            a.informativeText = "Ear Tuner lives in the menu bar, under the ear icon. It tunes your Mac's sound to your hearing. Start with a short hearing test."
+            a.informativeText = "Crystal Spectrum lives in the menu bar, under the ear icon. It tunes your Mac's sound to your hearing. Start with a short hearing test."
             a.addButton(withTitle: "Start")
             a.runModal()
         }
@@ -526,7 +526,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
         let config = WKWebViewConfiguration()
         config.mediaTypesRequiringUserActionForPlayback = []
         config.userContentController.add(self, name: "tuner")
-        config.userContentController.addUserScript(WKUserScript(source: "window.__earTuner = \(json);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        config.userContentController.addUserScript(WKUserScript(source: "window.__crystalSpectrum = \(json);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 820, height: 780), configuration: config)
         web.uiDelegate = self // lets the page use the microphone for the speaker auto-tune
         let page = Bundle.main.url(forResource: "index", withExtension: "html")!
@@ -534,7 +534,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
         self.web = web
 
         let w = NSWindow(contentRect: web.frame, styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-        w.title = "Ear Tuner · \(d.name)"
+        w.title = "Crystal Spectrum · \(d.name)"
         w.contentView = web
         w.isReleasedWhenClosed = false
         w.delegate = self
@@ -589,7 +589,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
     }
 
     private func pushStateToPage() {
-        web?.evaluateJavaScript("window.earTunerState && window.earTunerState({enabled: \(settings.enabled)})")
+        web?.evaluateJavaScript("window.crystalSpectrumState && window.crystalSpectrumState({enabled: \(settings.enabled)})")
     }
 }
 

@@ -1,14 +1,16 @@
-# Ear Tuner
+<p align="center"><img src="docs/icon.png" width="160" alt="Crystal Spectrum icon"></p>
 
-**Sound tuned to your ears, not the average ear.**
+# Crystal Spectrum: audio tuner for Mac
 
-Ear Tuner is a free Mac app that tests your hearing in 5 to 10 minutes, then tunes your headphones and speakers to match it. Pitches you hear less well get a gentle lift, one ear at a time. Voices sound clearer, music sounds fuller, and you stop turning the volume up to catch the detail.
+**Crystal clarity for your ears.**
+
+Crystal Spectrum is a free audio tuner for your Mac. It tests your hearing in 5 to 10 minutes, then tunes your headphones and speakers to match it. Pitches you hear less well get a gentle lift, one ear at a time. Voices sound clearer, music sounds fuller, and you stop turning the volume up to catch the detail.
 
 It lives in your menu bar and works with everything you play: Spotify, YouTube, Netflix, Zoom, games. It also switches your sound between headphones and laptop speakers in one click, without opening System Settings.
 
 ![Your EQ after the hearing test](docs/eq-graph.png)
 
-**[Download Ear Tuner](https://github.com/jpardoe86/ear-tuner/releases/latest/download/Ear-Tuner.zip)** · Free · macOS 13 or later · Apple silicon and Intel
+**[Download Crystal Spectrum](https://github.com/jpardoe86/crystal-spectrum/releases/latest/download/Crystal-Spectrum.zip)** · Free · macOS 13 or later · Apple silicon and Intel
 
 ---
 
@@ -18,7 +20,7 @@ Headphones and speakers are tuned for an average listener. Your ears are not ave
 
 So the same headphones sound different to you than to the person who tuned them. Detail sits in the pitches you hear least, and you turn the volume up to find it. That makes everything louder, including the parts you already hear well.
 
-Ear Tuner measures how *you* hear and fixes only what needs fixing:
+Crystal Spectrum measures how *you* hear and fixes only what needs fixing:
 
 - It lifts the pitches each ear hears less well, by just the right amount.
 - It leaves the pitches you hear well alone.
@@ -39,7 +41,7 @@ That's it. Each pair of headphones and your laptop speakers get their own test a
 
 Click the ear icon to see your headphones and speakers in a list. Pick one and your sound moves there straight away, with its own tuning. No more digging through **System Settings > Sound** to change where your sound plays.
 
-<p align="center"><img src="docs/menu.png" width="320" alt="The Ear Tuner menu: tuning on, choose headphones or speakers"></p>
+<p align="center"><img src="docs/menu.png" width="320" alt="The Crystal Spectrum menu: tuning on, choose headphones or speakers"></p>
 
 ### A real hearing test, one ear at a time
 
@@ -53,17 +55,17 @@ Play the built-in test song, or any music, and switch between **Off**, **Hearing
 
 ### Laptop speakers too
 
-Laptop speakers are small and uneven. Ear Tuner can play tones through each speaker and listen with your Mac's microphone. It then evens them out, in about 40 seconds.
+Laptop speakers are small and uneven. Crystal Spectrum can play tones through each speaker and listen with your Mac's microphone. It then evens them out, in about 40 seconds.
 
 ![Speaker tuning from the microphone](docs/speakers-mic.png)
 
 ### Fine tune it by ear
 
-Drag any point on the curve up or down, for both ears or just one. A step-by-step guide explains what each point controls, such as "S and T sounds" or "bass body". If a reading looks wrong, Ear Tuner flags it so you can test that pitch again.
+Drag any point on the curve up or down, for both ears or just one. A step-by-step guide explains what each point controls, such as "S and T sounds" or "bass body". If a reading looks wrong, Crystal Spectrum flags it so you can test that pitch again.
 
 ### Private
 
-Everything happens on your Mac. Ear Tuner doesn't use the internet, doesn't need an account, and keeps your results in a folder on your Mac.
+Everything happens on your Mac. Crystal Spectrum doesn't use the internet, doesn't need an account, and keeps your results in a folder on your Mac.
 
 ---
 
@@ -73,10 +75,10 @@ Pick whichever way suits you. All three install the same app.
 
 ### Option 1: Ask an AI assistant to do it
 
-If you use an AI assistant that can run commands on your Mac, it can install Ear Tuner for you. Examples are Claude (the Claude desktop app or Claude Code) and ChatGPT's Codex. Copy this message and paste it in:
+If you use an AI assistant that can run commands on your Mac, it can install Crystal Spectrum for you. Examples are Claude (the Claude desktop app or Claude Code) and ChatGPT's Codex. Copy this message and paste it in:
 
 ```
-Please install Ear Tuner on my Mac from https://github.com/jpardoe86/ear-tuner
+Please install Crystal Spectrum on my Mac from https://github.com/jpardoe86/crystal-spectrum
 by running the install command in its README, then tell me what to do next.
 ```
 
@@ -88,25 +90,25 @@ If your assistant can only chat, paste the same link and ask it to walk you thro
 2. Copy this line, paste it into Terminal, and press **Return**:
 
    ```sh
-   curl -fsSL https://raw.githubusercontent.com/jpardoe86/ear-tuner/main/install.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/jpardoe86/crystal-spectrum/main/install.sh | bash
    ```
 
-3. Ear Tuner downloads, installs into **Applications** and opens. You don't need the security step in Option 3.
+3. Crystal Spectrum downloads, installs into **Applications** and opens. You don't need the security step in Option 3.
 
 ### Option 3: Download and drag
 
-1. **[Download Ear-Tuner.zip](https://github.com/jpardoe86/ear-tuner/releases/latest/download/Ear-Tuner.zip)** and double-click it to unzip.
-2. Drag **Ear Tuner** into your **Applications** folder.
-3. Open it. The first time, macOS blocks it, because Ear Tuner is a free app from outside the App Store. To allow it:
-   - **macOS 15 or later:** Click **Done** in the message. Open **System Settings > Privacy & Security**, scroll down, click **Open Anyway** next to Ear Tuner, and enter your password.
-   - **macOS 13 or 14:** In **Applications**, hold **Control**, click **Ear Tuner**, choose **Open**, then click **Open** again.
+1. **[Download Crystal-Spectrum.zip](https://github.com/jpardoe86/crystal-spectrum/releases/latest/download/Crystal-Spectrum.zip)** and double-click it to unzip.
+2. Drag **Crystal Spectrum** into your **Applications** folder.
+3. Open it. The first time, macOS blocks it, because Crystal Spectrum is a free app from outside the App Store. To allow it:
+   - **macOS 15 or later:** Click **Done** in the message. Open **System Settings > Privacy & Security**, scroll down, click **Open Anyway** next to Crystal Spectrum, and enter your password.
+   - **macOS 13 or 14:** In **Applications**, hold **Control**, click **Crystal Spectrum**, choose **Open**, then click **Open** again.
 
    You only do this once.
 
 ### After installing
 
-1. **Install the sound driver.** On first launch, Ear Tuner offers to install a free sound driver called BlackHole. It's included in the app. Click **Install the driver**, follow the installer, and enter your password when asked. Ear Tuner uses it to pass your sound through the tuning.
-2. **Do the hearing test.** Ear Tuner opens the setup for your current headphones or speakers. Find a quiet room and follow the steps.
+1. **Install the sound driver.** On first launch, Crystal Spectrum offers to install a free sound driver called BlackHole. It's included in the app. Click **Install the driver**, follow the installer, and enter your password when asked. Crystal Spectrum uses it to pass your sound through the tuning.
+2. **Do the hearing test.** Crystal Spectrum opens the setup for your current headphones or speakers. Find a quiet room and follow the steps.
 3. **Optional:** Click the ear icon and turn on **Open at login**, so the tuning is always on.
 
 ---
@@ -117,10 +119,10 @@ If your assistant can only chat, paste the same link and ask it to walk you thro
 Yes. It's free and open source, under the MIT licence.
 
 **Is this a medical hearing test?**
-No. Ear Tuner measures what you hear through your own headphones, to tune them. If you notice a change in your hearing, see a doctor or audiologist.
+No. Crystal Spectrum measures what you hear through your own headphones, to tune them. If you notice a change in your hearing, see a doctor or audiologist.
 
 **Will it make things louder?**
-No. Ear Tuner lowers the overall level by the same amount it lifts the quiet pitches, so it never clips or distorts. Your volume keys work as normal.
+No. Crystal Spectrum lowers the overall level by the same amount it lifts the quiet pitches, so it never clips or distorts. Your volume keys work as normal.
 
 **Which headphones work?**
 Any headphones or speakers your Mac can play through: wired, Bluetooth, AirPods, USB and built-in speakers. Turn off any EQ in the headphones' own app before the test.
@@ -129,18 +131,18 @@ Any headphones or speakers your Mac can play through: wired, Bluetooth, AirPods,
 Click the ear icon and switch **Ear tuning** off. Sound goes straight to your headphones again.
 
 **How do I remove it?**
-Quit Ear Tuner from the menu bar and drag it from **Applications** to the Bin. To remove the sound driver too, see [BlackHole's uninstall steps](https://github.com/ExistentialAudio/BlackHole#uninstallation-instructions).
+Quit Crystal Spectrum from the menu bar and drag it from **Applications** to the Bin. To remove the sound driver too, see [BlackHole's uninstall steps](https://github.com/ExistentialAudio/BlackHole#uninstallation-instructions).
 
 ---
 
 ## How it works
 
-Ear Tuner sets a virtual sound device, [BlackHole 2ch](https://github.com/ExistentialAudio/BlackHole), as the Mac's output. [CamillaDSP](https://github.com/HEnquist/camilladsp) reads from it, applies a peaking filter at each test pitch for each ear, and plays the result on your real headphones or speakers. When you switch the tuning off or quit, sound goes straight to the device again.
+Crystal Spectrum sets a virtual sound device, [BlackHole 2ch](https://github.com/ExistentialAudio/BlackHole), as the Mac's output. [CamillaDSP](https://github.com/HEnquist/camilladsp) reads from it, applies a peaking filter at each test pitch for each ear, and plays the result on your real headphones or speakers. When you switch the tuning off or quit, sound goes straight to the device again.
 
 The EQ compares each ear's thresholds to the normal hearing curve (ISO 226), centres each ear on its speech range, and boosts the weaker pitches by a share you set with **Strength**. A matching preamp keeps the peak level below 0 dB.
 
 - `index.html`: the hearing test, EQ graph, microphone auto-tune and test song. It also runs in a browser on its own, where it previews the EQ and exports a CamillaDSP config.
-- `menubar/EarTuner.swift`: the menu bar app. It shows the page in a window, routes the audio, runs CamillaDSP and stores one profile per device in `~/Library/Application Support/Ear Tuner/`.
+- `menubar/CrystalSpectrum.swift`: the menu bar app. It shows the page in a window, routes the audio, runs CamillaDSP and stores one profile per device in `~/Library/Application Support/Crystal Spectrum/`.
 - `install.sh`: the one-line installer.
 
 ### Build from source
@@ -148,8 +150,8 @@ The EQ compares each ear's thresholds to the normal hearing curve (ISO 226), cen
 You need the Xcode command line tools (`xcode-select --install`).
 
 ```sh
-menubar/build.sh            # builds and installs ~/Applications/Ear Tuner.app
-menubar/package.sh          # builds the shareable Ear-Tuner.zip
+menubar/build.sh            # builds and installs ~/Applications/Crystal Spectrum.app
+menubar/package.sh          # builds the shareable Crystal-Spectrum.zip
 ```
 
 The first build downloads CamillaDSP from its GitHub release. The BlackHole installer is in `pkg/`.
@@ -164,4 +166,4 @@ Issues and pull requests are welcome. Some ideas:
 
 ## Licence
 
-Ear Tuner is released under the [MIT licence](LICENSE). It bundles two programs under the GPL-3.0 licence, unchanged: CamillaDSP and the BlackHole 2ch installer. See [THIRD-PARTY.md](THIRD-PARTY.md).
+Crystal Spectrum is released under the [MIT licence](LICENSE). It bundles two programs under the GPL-3.0 licence, unchanged: CamillaDSP and the BlackHole 2ch installer. See [THIRD-PARTY.md](THIRD-PARTY.md).
