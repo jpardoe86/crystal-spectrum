@@ -504,8 +504,13 @@ function renderResults(now) {
   for (const f of FREQS) html += `<tr><td>${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'}</td><td>${fmt(results.L[f])}</td><td>${fmt(results.R[f])}</td><td>${sign(gains.L[f])}</td><td>${sign(gains.R[f])}</td></tr>`;
   html += `<tr><td>Overall level</td><td></td><td></td><td>${pre.L} dB</td><td>${pre.R} dB</td></tr>`;
   $('table').innerHTML = html;
-  const fa = results.catchTrials ? `${results.falseAlarms} of ${results.catchTrials} silent rounds marked heard.` : '';
-  $('saved').textContent = `Saved result from ${new Date(results.at).toLocaleString()}. ${fa}`;
+  // Silent rounds check for guessing: some rounds play nothing, and a "heard" there means a guess.
+  const n = results.catchTrials, fa = results.falseAlarms;
+  const check = !n ? '' : fa === 0
+    ? `Your answers look reliable: ${n} rounds played no beep, and you never said you heard one.`
+    : `${n} rounds played no beep, and you said you heard one ${fa === 1 ? 'once' : fa + ' times'}. ${fa / n > 0.2 ? 'That is a lot, so some results may be guesses. Consider redoing the test.' : 'A few is normal.'}`;
+  const when = new Date(results.at).toLocaleString(undefined, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  $('saved').textContent = `Hearing test taken ${when}. ${check}`;
   $('yaml').value = yaml(gains, pre);
   updatePreviewFilters(gains, pre);
   if (APP) saveToApp(now === true);
