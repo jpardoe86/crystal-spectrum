@@ -51,7 +51,7 @@ Eight pitches from deep bass to high treble, in each ear. Silent rounds catch gu
 
 ### Hear the difference, fairly
 
-Play the built-in test song, or any music, and switch between **Off**, **Hearing test** and **Microphone**. The test song covers everything from deep bass to the highest treble. Its volume is matched across all three, so the louder option never wins just for being louder.
+Play the built-in test song, or any music, and switch between **Off**, **Optimized** and **Microphone**. The test song covers everything from deep bass to the highest treble. Its volume is matched across all three, so the louder option never wins just for being louder.
 
 ### Laptop speakers too
 
