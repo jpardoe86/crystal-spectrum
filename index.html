@@ -65,6 +65,15 @@
   button:focus-visible { outline:2px solid var(--left); outline-offset:2px; }
   .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
   .big { font-size:18px; height:54px; padding:0 26px; min-width:170px; border-radius:12px; }
+  .test-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .test-head h2 { margin-bottom:0; }
+  .answers { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:14px 0 10px; }
+  .answers .big { width:100%; min-width:0; }
+  .test-tools { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .test-tools .small { margin-left:auto; }
+  @media (max-width:560px) { kbd, .test-tools .small { display:none; } } /* phones have no keyboard */
+  kbd { display:inline-block; min-width:18px; padding:1px 5px; margin-left:6px; border-radius:5px; font:600 11px/16px ui-monospace, Menlo, monospace;
+        background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.14); color:inherit; opacity:.75; vertical-align:middle; }
   .status { font-size:24px; font-weight:700; min-height:36px; letter-spacing:-.01em; }
   .bar { height:8px; background:rgba(255,255,255,.07); border-radius:4px; overflow:hidden; margin:14px 0; }
   .bar > div { height:100%; background:var(--spectrum); width:0; transition:width .4s; box-shadow:0 0 14px rgba(139,92,246,.7); }
@@ -85,17 +94,17 @@
   .eqpanel { background:radial-gradient(120% 90% at 50% 0%, #121640, #070920); border:1px solid rgba(140,150,255,.18); border-radius:16px; padding:8px; touch-action:none; user-select:none; box-shadow:inset 0 0 40px rgba(0,0,0,.6); }
   #eqGraph .node { cursor:ns-resize; }
   #eqGraph .node:focus { outline:none; } #eqGraph .node:focus circle.ring { stroke:#fff; stroke-width:2.5; }
-  .toolbar { display:grid; grid-template-columns:max-content 1fr; gap:14px 24px; align-items:end; margin:0 0 14px; padding:16px 18px; border-radius:18px; background:rgba(0,0,0,.22); border:1px solid rgba(160,175,255,.12); }
-  .toolbar .seg button { white-space:nowrap; }
-  .toolbar.stack .tb-group { grid-column:1 / -1; } /* three Listen with options leave no room for Style beside them */
+  .toolbar { display:grid; grid-template-columns:max-content 1fr; gap:14px 20px; align-items:end; margin:0 0 14px; padding:16px 18px; border-radius:18px; background:rgba(0,0,0,.22); border:1px solid rgba(160,175,255,.12); }
+  .toolbar .seg button { white-space:nowrap; padding:0 11px; }
   .tb-rule { grid-column:1 / -1; border-top:1px solid rgba(160,175,255,.1); }
   .toolbar #songBtn { width:100%; align-self:center; }
-  .tb-group { display:grid; gap:6px; }
+  .tb-group { display:grid; gap:6px; justify-items:start; }
   .tb-label { font-size:12px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
   .tb-strength { display:grid; grid-template-columns:auto 1fr 44px; align-items:center; gap:14px; align-self:center; }
   .tb-strength input { width:100%; margin:0; }
   .toolbar #strengthVal { width:auto; text-align:right; }
   .tb-note { margin:0; grid-column:1 / -1; }
+  @media (max-width:740px) { .toolbar .tb-group { grid-column:1 / -1; } } /* a narrow window has no room for both rows of toggles side by side */
   @media (max-width:560px) {
     .tb-group, .tb-group .seg { width:100%; box-sizing:border-box; }
     .tb-group .seg button { flex:1 1 auto; padding:0 8px; white-space:nowrap; font-size:13px; }
@@ -171,18 +180,22 @@
   </section>
 
   <section class="card hidden" id="test">
-    <h2>2. Listening</h2>
+    <div class="test-head">
+      <h2>2. Listening</h2>
+      <button class="ghost" id="soundcheck" title="Play a clear tone to check the sound is reaching your ears">Sound check</button>
+    </div>
     <p class="muted" id="where"></p>
     <div class="bar"><div id="progress"></div></div>
     <p class="status" id="prompt">Listen…</p>
-    <div class="row">
-      <button class="primary big" id="yes" disabled>I heard it</button>
-      <button class="big" id="no" disabled>Nothing</button>
-      <button id="replay" disabled>Play again</button>
-      <button id="soundcheck">Sound check</button>
-      <button id="back" disabled>Back</button>
+    <div class="answers">
+      <button class="primary big" id="yes" disabled>I heard it <kbd>Y</kbd></button>
+      <button class="big" id="no" disabled>Nothing <kbd>N</kbd></button>
     </div>
-    <p class="muted small">Keys: <b>Y</b> or <b>space</b> heard, <b>N</b> nothing, <b>R</b> play again, <b>B</b> back.</p>
+    <div class="test-tools">
+      <button class="ghost" id="replay" disabled>↻ Play again <kbd>R</kbd></button>
+      <button class="ghost" id="back" disabled>← Back <kbd>B</kbd></button>
+      <span class="muted small">Space also means heard.</span>
+    </div>
   </section>
 
   <section class="card hidden" id="results">
@@ -192,7 +205,7 @@
       <div class="tb-strength"><span class="tb-label">Strength</span><input type="range" id="strength" min="0" max="100" value="50"><span id="strengthVal">50%</span></div>
       <div class="tb-rule"></div>
       <div class="tb-group"><span class="tb-label">Listen with</span>
-        <div class="seg" id="listenSeg"><button data-v="off">Off</button><button data-v="hearing" class="on">Optimized</button><button data-v="mic" hidden>Microphone</button></div>
+        <div class="seg" id="listenSeg"><button data-v="off">Off</button><button data-v="hearing" class="on">Optimized</button><button data-v="mic" hidden>Mic</button></div>
       </div>
       <div class="tb-group"><span class="tb-label">Style</span>
         <div class="seg" id="styleSeg"><button data-s="accurate" class="on">Accurate</button><button data-s="bass">Deep bass</button><button data-s="sparkle">Sparkle</button><button data-s="both">Bass + sparkle</button></div>
@@ -270,7 +283,7 @@
     <p>You hear short beeps in one ear at a time. They get quieter each time you hear one, until you can't. If you hear nothing, press <b>Nothing</b> and the next one is louder. Some rounds play nothing, so answer honestly.</p>
     <p><b>Play again</b> repeats the same beep. <b>Sound check</b> plays one loud beep to prove the sound works, and does not count. <b>Back</b> undoes your last answer.</p>
     <h3>2. Choose a tuning</h3>
-    <p>Press <b>Play test song</b>, or play music you know well. Switch between <b>Off</b>, <b>Optimized</b> and <b>Microphone</b>, and keep the one that sounds best. All three play at the same loudness, so the louder one does not win just for being louder.</p>
+    <p>Press <b>Play test song</b>, or play music you know well. Switch between <b>Off</b>, <b>Optimized</b> and <b>Mic</b>, and keep the one that sounds best. All three play at the same loudness, so the louder one does not win just for being louder.</p>
     <p>Raise <b>Strength</b> until voices sound clear. If anything sounds sharp, thin or tiring, lower it.</p>
     <p><b>Style</b> adds a taste on top of the tuning for your ears. <b>Accurate</b> adds nothing. <b>Deep bass</b> lifts the low end, <b>Sparkle</b> lifts the very top, and <b>Bass + sparkle</b> does a little of both.</p>
     <h3>3. Speakers: the microphone auto-tune</h3>
@@ -279,7 +292,7 @@
     <p>Switch to <b>Advanced</b> at the top to drag the numbered points, change one ear only, set Balance, type exact values and re-check a single pitch.</p>
     <ol class="guide">
       <li><b>Play something.</b> Press <b>Play test song</b>, or play a song you know well with a clear voice and some bass, at your normal volume. Keep the same music for the whole session.</li>
-      <li><b>Start from the tuning you chose.</b> Switch between <b>Off</b>, <b>Optimized</b> and <b>Microphone</b> a few times and keep the one that sounds best. Fine tuning goes on top of whichever you choose.</li>
+      <li><b>Start from the tuning you chose.</b> Switch between <b>Off</b>, <b>Optimized</b> and <b>Mic</b> a few times and keep the one that sounds best. Fine tuning goes on top of whichever you choose.</li>
       <li><b>Set Strength.</b> Raise it until voices sound clear. If anything starts to sound sharp, thin or tiring, lower it.</li>
       <li><b>Set Balance.</b> Move it until a voice sung in the centre sounds in the middle of your head.</li>
       <li><b>Find what bothers you.</b> With <b>Both ears</b> selected, drag one point up as far as it goes and listen to what jumps out. The table below says what each point controls. Then move it back down to where it sounds right. Try each point in turn.</li>
@@ -1071,12 +1084,11 @@ function syncListen() {
     b.classList.toggle('on', b.dataset.v === c);
     if (b.dataset.v === 'mic') b.hidden = !mic;
   });
-  document.querySelector('.toolbar').classList.toggle('stack', !!mic);
   $('micResult').textContent = mic ? `Measured ${new Date(mic.at).toLocaleString()}. The microphone heard ${mic.heard} of ${mic.total} tones clearly.` : '';
   $('micGo').textContent = mic ? 'Measure again' : 'Measure with the microphone';
   levelMatchSong();
   drawGraph();
-  $('eqReadout').textContent = c === 'off' ? `Off: no EQ. Pick ${mic ? 'Optimized or Microphone' : 'Optimized'} to see your curve.`
+  $('eqReadout').textContent = c === 'off' ? `Off: no EQ. Pick ${mic ? 'Optimized or Mic' : 'Optimized'} to see your curve.`
     : view === 'advanced' ? 'Drag a numbered point up or down to fine tune that pitch.' : 'Your tuning. Switch to Advanced to shape each pitch yourself.';
 }
 $('listenSeg').addEventListener('click', evt => {
