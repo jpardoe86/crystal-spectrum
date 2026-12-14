@@ -85,21 +85,21 @@
   .eqpanel { background:radial-gradient(120% 90% at 50% 0%, #121640, #070920); border:1px solid rgba(140,150,255,.18); border-radius:16px; padding:8px; touch-action:none; user-select:none; box-shadow:inset 0 0 40px rgba(0,0,0,.6); }
   #eqGraph .node { cursor:ns-resize; }
   #eqGraph .node:focus { outline:none; } #eqGraph .node:focus circle.ring { stroke:#fff; stroke-width:2.5; }
-  .toolbar { display:grid; gap:14px; margin:0 0 14px; padding:16px 18px; border-radius:18px; background:rgba(0,0,0,.22); border:1px solid rgba(160,175,255,.12); }
-  .tb-top { display:flex; flex-wrap:wrap; align-items:flex-end; gap:14px 24px; }
+  .toolbar { display:grid; grid-template-columns:max-content 1fr; gap:14px 24px; align-items:end; margin:0 0 14px; padding:16px 18px; border-radius:18px; background:rgba(0,0,0,.22); border:1px solid rgba(160,175,255,.12); }
+  .tb-rule { grid-column:1 / -1; border-top:1px solid rgba(160,175,255,.1); }
+  .toolbar #songBtn { width:100%; align-self:center; }
   .tb-group { display:grid; gap:6px; }
   .tb-label { font-size:12px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
-  .tb-strength { display:grid; grid-template-columns:auto 1fr 44px auto; align-items:center; gap:14px; padding-top:14px; border-top:1px solid rgba(160,175,255,.1); }
+  .tb-strength { display:grid; grid-template-columns:auto 1fr 44px; align-items:center; gap:14px; align-self:center; }
   .tb-strength input { width:100%; margin:0; }
   .toolbar #strengthVal { width:auto; text-align:right; }
-  .tb-note { margin:0; }
+  .tb-note { margin:0; grid-column:1 / -1; }
   @media (max-width:560px) {
     .tb-group, .tb-group .seg { width:100%; box-sizing:border-box; }
     .tb-group .seg button { flex:1 1 auto; padding:0 8px; white-space:nowrap; font-size:13px; }
-    .toolbar, .tb-top, .tb-group { min-width:0; }
+    .toolbar { grid-template-columns:1fr; }
+    .toolbar, .tb-group { min-width:0; }
     #styleSeg { display:grid; grid-template-columns:1fr 1fr; height:auto; }
-    .tb-strength { grid-template-columns:auto 1fr 44px; }
-    .tb-strength #songBtn { grid-column:1 / -1; }
   }
   .seg { display:inline-flex; height:40px; border-radius:20px; background:rgba(0,0,0,.4); padding:3px; gap:2px; box-shadow:inset 0 1px 3px rgba(0,0,0,.5); border:1px solid rgba(160,175,255,.1); }
   .seg button { height:34px; border:0; border-radius:17px; padding:0 15px; background:transparent; color:var(--muted); box-shadow:none; font-weight:600; }
@@ -182,15 +182,15 @@
   <section class="card hidden" id="results">
     <h2 id="eqTitle">3. Your EQ</h2>
     <div class="toolbar">
-      <div class="tb-top">
         <div class="tb-group"><span class="tb-label">Listen with</span>
           <div class="seg" id="listenSeg"><button data-v="off">Off</button><button data-v="hearing" class="on">Optimized</button><button data-v="mic" hidden>Microphone</button></div>
         </div>
         <div class="tb-group"><span class="tb-label">Style</span>
           <div class="seg" id="styleSeg"><button data-s="accurate" class="on">Accurate</button><button data-s="bass">Deep bass</button><button data-s="sparkle">Sparkle</button><button data-s="both">Bass + sparkle</button></div>
         </div>
-      </div>
-      <div class="tb-strength"><span class="tb-label">Strength</span><input type="range" id="strength" min="0" max="100" value="50"><span id="strengthVal">50%</span><button class="primary" id="songBtn">Play test song</button></div>
+      <div class="tb-rule"></div>
+      <button class="primary" id="songBtn">Play test song</button>
+      <div class="tb-strength"><span class="tb-label">Strength</span><input type="range" id="strength" min="0" max="100" value="50"><span id="strengthVal">50%</span></div>
       <p class="muted small tb-note">Play music and switch between the options. Keep the one that sounds best. <span id="styleNote"></span></p>
     </div>
     <div class="eqpanel"><svg id="eqGraph" viewBox="0 0 700 320" aria-label="EQ curve"></svg></div>
