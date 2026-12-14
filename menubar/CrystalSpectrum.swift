@@ -404,11 +404,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
         apply()
     }
 
+    /// The app icon's crystal spectrum ring in one colour: pointed shards of uneven length around an empty centre.
+    /// A template image, so macOS tints it to match a light or dark menu bar.
+    static let menuBarIcon: NSImage = {
+        let size: CGFloat = 18
+        // Shard lengths, 0 to 1, uneven like a real music spectrum.
+        let levels: [CGFloat] = [1.0, 0.35, 0.7, 0.15, 0.55, 0.9, 0.25, 0.6, 0.1, 0.8, 0.4, 0.2]
+        let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { _ in
+            let c = CGPoint(x: size / 2, y: size / 2)
+            let inner: CGFloat = 3.6, shortest: CGFloat = 5.4, longest: CGFloat = 9.0
+            NSColor.black.setFill()
+            for (i, level) in levels.enumerated() {
+                let a = CGFloat.pi / 2 - 2 * .pi * CGFloat(i) / CGFloat(levels.count)
+                let tip = shortest + (longest - shortest) * level
+                let shoulder = tip - 1.6
+                let dir = CGPoint(x: cos(a), y: sin(a)), side = CGPoint(x: -sin(a), y: cos(a))
+                func p(_ r: CGFloat, _ w: CGFloat) -> CGPoint {
+                    CGPoint(x: c.x + dir.x * r + side.x * w, y: c.y + dir.y * r + side.y * w)
+                }
+                let shard = NSBezierPath()
+                shard.move(to: p(inner, -0.8)); shard.line(to: p(shoulder, -1.0)); shard.line(to: p(tip, 0))
+                shard.line(to: p(shoulder, 1.0)); shard.line(to: p(inner, 0.8)); shard.close()
+                shard.fill()
+            }
+            // The solid crystal ring the shards grow from.
+            let ring = NSBezierPath(ovalIn: NSRect(x: c.x - 3.9, y: c.y - 3.9, width: 7.8, height: 7.8))
+            ring.lineWidth = 1.4
+            NSColor.black.setStroke()
+            ring.stroke()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "Crystal Spectrum"
+        return image
+    }()
+
     private func updateIcon() {
         guard let button = statusItem?.button else { return }
         let active = settings.enabled && engine.isRunning
-        button.image = NSImage(systemSymbolName: "ear", accessibilityDescription: "Crystal Spectrum")
-        button.image?.isTemplate = true
+        button.image = Self.menuBarIcon
         button.appearsDisabled = !active
         button.toolTip = active ? "Ear tuning on" : "Ear tuning off"
     }
