@@ -10,7 +10,7 @@ It lives in your menu bar and works with everything you play: Spotify, YouTube, 
 
 ![Your EQ after the hearing test](docs/eq-graph.png)
 
-**[Download Crystal Spectrum](https://github.com/jpardoe86/crystal-spectrum/releases/latest/download/Crystal-Spectrum.zip)** · Free · macOS 13 or later · Apple silicon and Intel
+**[Download Crystal Spectrum](https://github.com/jpardoe86/crystal-spectrum/releases/latest/download/Crystal-Spectrum.zip)** · Free · macOS 14.2 or later · Apple silicon and Intel
 
 ---
 
@@ -103,14 +103,14 @@ If your assistant can only chat, paste the same link and ask it to walk you thro
 2. Drag **Crystal Spectrum** into your **Applications** folder.
 3. Open it. The first time, macOS blocks it, because Crystal Spectrum is a free app from outside the App Store. To allow it:
    - **macOS 15 or later:** Click **Done** in the message. Open **System Settings > Privacy & Security**, scroll down, click **Open Anyway** next to Crystal Spectrum, and enter your password.
-   - **macOS 13 or 14:** In **Applications**, hold **Control**, click **Crystal Spectrum**, choose **Open**, then click **Open** again.
+   - **macOS 14:** In **Applications**, hold **Control**, click **Crystal Spectrum**, choose **Open**, then click **Open** again.
 
    You only do this once.
 
 ### After installing
 
-1. **Install the sound driver.** On first launch, Crystal Spectrum offers to install a free sound driver called BlackHole. It's included in the app. Click **Install the driver**, follow the installer, and enter your password when asked. Crystal Spectrum uses it to pass your sound through the tuning.
-2. **Do the hearing test.** Crystal Spectrum opens the setup for your current headphones or speakers. Find a quiet room and follow the steps.
+1. **Do the hearing test.** Crystal Spectrum opens the setup for your current headphones or speakers. Find a quiet room and follow the steps.
+2. **Allow system audio.** When the tuning first starts, macOS asks to let Crystal Spectrum record system audio. Click **Allow**. That is how it passes your sound through the tuning. Nothing is recorded or sent anywhere.
 3. **Optional:** Click the ear icon and turn on **Open at login**, so the tuning is always on.
 
 ---
@@ -132,19 +132,22 @@ Any headphones or speakers your Mac can play through: wired, Bluetooth, AirPods,
 **How do I turn it off?**
 Click the ear icon and switch **Ear tuning** off. Sound goes straight to your headphones again.
 
+**Does it use the microphone?**
+Only for the optional speaker auto-tune, after you press its button, for about 40 seconds. The tuning itself uses macOS system audio capture, which shows a purple dot in the menu bar while it runs.
+
 **How do I remove it?**
-Quit Crystal Spectrum from the menu bar and drag it from **Applications** to the Bin. To remove the sound driver too, see [BlackHole's uninstall steps](https://github.com/ExistentialAudio/BlackHole#uninstallation-instructions).
+Quit Crystal Spectrum from the menu bar and drag it from **Applications** to the Bin.
 
 ---
 
 ## How it works
 
-Crystal Spectrum sets a virtual sound device, [BlackHole 2ch](https://github.com/ExistentialAudio/BlackHole), as the Mac's output. [CamillaDSP](https://github.com/HEnquist/camilladsp) reads from it, applies a peaking filter at each test pitch for each ear, and plays the result on your real headphones or speakers. When you switch the tuning off or quit, sound goes straight to the device again.
+Crystal Spectrum uses Apple's system audio capture (a Core Audio process tap, macOS 14.2 and later). While the tuning is on, it takes the sound every other app plays, mutes the original, applies a peaking filter at each test pitch for each ear, and plays the result on your headphones or speakers. It needs no driver and never uses the microphone for this. macOS shows a purple dot in the menu bar while it runs. When you switch the tuning off or quit, sound goes straight to the device again.
 
 The EQ compares each ear's thresholds to the normal hearing curve (ISO 226), centres each ear on its speech range, and boosts the weaker pitches by a share you set with **Strength**. A matching preamp keeps the peak level below 0 dB.
 
-- `index.html`: the hearing test, EQ graph, microphone auto-tune and test song. It also runs in a browser on its own, where it previews the EQ and exports a CamillaDSP config.
-- `menubar/CrystalSpectrum.swift`: the menu bar app. It shows the page in a window, routes the audio, runs CamillaDSP and stores one profile per device in `~/Library/Application Support/Crystal Spectrum/`.
+- `index.html`: the hearing test, EQ graph, microphone auto-tune and test song. It also runs in a browser on its own, where it previews the EQ and exports a [CamillaDSP](https://github.com/HEnquist/camilladsp) config.
+- `menubar/CrystalSpectrum.swift`: the menu bar app. It shows the page in a window, runs the tuning and stores one profile per device in `~/Library/Application Support/Crystal Spectrum/`.
 - `install.sh`: the one-line installer.
 
 ### Build from source
@@ -156,8 +159,6 @@ menubar/build.sh            # builds and installs ~/Applications/Crystal Spectru
 menubar/package.sh          # builds the shareable Crystal-Spectrum.zip
 ```
 
-The first build downloads CamillaDSP from its GitHub release. The BlackHole installer is in `pkg/`.
-
 ## Contributing
 
 Issues and pull requests are welcome. Some ideas:
@@ -168,4 +169,4 @@ Issues and pull requests are welcome. Some ideas:
 
 ## Licence
 
-Crystal Spectrum is released under the [MIT licence](LICENSE). It bundles two programs under the GPL-3.0 licence, unchanged: CamillaDSP and the BlackHole 2ch installer. See [THIRD-PARTY.md](THIRD-PARTY.md).
+Crystal Spectrum is released under the [MIT licence](LICENSE).

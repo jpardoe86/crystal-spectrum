@@ -1,10 +1,12 @@
 // Crystal Spectrum: a menu bar app that switches per-ear tuning on and off, picks the output device,
 // and opens the hearing test or fine-tune page for each device.
-// Sound path when tuning is on: Mac -> BlackHole 2ch -> CamillaDSP (per-device EQ) -> chosen device.
+// Sound path when tuning is on: every app -> system audio tap (apps muted) -> per-ear EQ in this app -> chosen device.
+// Needs macOS 14.2 for process taps and the System Audio Recording permission, never the microphone.
 import Cocoa
 import CoreAudio
 import WebKit
 import ServiceManagement
+import os
 
 // MARK: - Core Audio
 
@@ -77,6 +79,13 @@ enum Audio {
         }.sorted { a, b in a.isSpeakers != b.isSpeakers ? !a.isSpeakers : a.name < b.name }
     }
 
+    static func inputStreams(_ id: AudioDeviceID) -> Int {
+        var addr = address(kAudioDevicePropertyStreams, kAudioObjectPropertyScopeInput)
+        var size: UInt32 = 0
+        return AudioObjectGetPropertyDataSize(id, &addr, 0, nil, &size) == noErr ? Int(size) / MemoryLayout<AudioStreamID>.size : 0
+    }
+
+    /// Versions up to 1.4.1 played through BlackHole. Used once at launch to carry its volume back.
     static func blackHole() -> OutputDevice? {
         allDeviceIDs().compactMap(device).first { $0.uid.contains("BlackHole") && $0.name.contains("2ch") }
     }
@@ -178,102 +187,264 @@ enum Store {
     }
 }
 
-// MARK: - CamillaDSP
+// MARK: - Tuning engine
 
-final class Engine {
-    private var process: Process?
-    private(set) var runningConfig: URL?
-    private let binary = Bundle.main.url(forResource: "camilladsp", withExtension: nil)!
-    private let port = 18_234
-    var onUnexpectedExit: (() -> Void)?
+/// One tuning file, read from the EQ file the page writes: a gain and a list of peaking filters per ear.
+struct EQFile {
+    struct Band { let freq: Double; let q: Double; let gain: Double }
+    var preamp: [Double] = [0, 0]          // dB, left and right
+    var bands: [[Band]] = [[], []]
 
-    var isRunning: Bool { process?.isRunning == true }
-
-    /// Stops engines left behind by an earlier copy of the app (after a crash or a forced quit). One would keep
-    /// the control port, so this copy's switches would go to a stranger playing an old file.
-    func stopStrays() {
-        let find = Process(), out = Pipe()
-        find.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
-        find.arguments = ["-f", binary.path]
-        find.standardOutput = out
-        guard (try? find.run()) != nil else { return }
-        find.waitUntilExit()
-        let text = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-        for pid in text.split(separator: "\n").compactMap({ Int32($0) }) where pid != process?.processIdentifier { kill(pid, SIGTERM) }
-        if !text.isEmpty { usleep(300_000) }
-    }
-
-    func start(config: URL) -> Bool {
-        if isRunning, runningConfig == config { return true }
-        stop()
-        let p = Process()
-        p.executableURL = binary
-        p.arguments = ["-p", "\(port)", "-o", Store.dir.appendingPathComponent("camilladsp.log").path, config.path]
-        p.terminationHandler = { [weak self] proc in
-            DispatchQueue.main.async {
-                guard let self, self.process === proc else { return }
-                self.process = nil; self.runningConfig = nil
-                self.onUnexpectedExit?()
+    /// Reads the small EQ file format the page writes (a CamillaDSP config): Gain and Peaking filters,
+    /// and a pipeline that says which filters run on channel 0 (left) and 1 (right).
+    static func load(_ url: URL) -> EQFile? {
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        var filters: [String: (type: String, p: [String: String])] = [:]
+        var section = "", name = "", pendingChannel: Int?
+        var chain: [Int: [String]] = [:]
+        for raw in text.split(separator: "\n", omittingEmptySubsequences: true) {
+            let line = String(raw)
+            if line.hasPrefix("#") { continue }
+            if !line.hasPrefix(" ") && !line.hasPrefix("-") { section = line.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ":", with: ""); continue }
+            let t = line.trimmingCharacters(in: .whitespaces)
+            if section == "filters" {
+                if line.hasPrefix("  ") && !line.hasPrefix("   ") && t.hasSuffix(":") { name = String(t.dropLast()); filters[name] = ("", [:]); continue }
+                guard let colon = t.firstIndex(of: ":") else { continue }
+                let k = String(t[..<colon]), v = t[t.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+                if v.isEmpty { continue }
+                if k == "type", filters[name]?.type == "" { filters[name]?.type = v } else { filters[name]?.p[k] = v }
+            } else if section == "pipeline" {
+                func list(_ s: String) -> [String] {
+                    guard let a = s.firstIndex(of: "["), let b = s.firstIndex(of: "]") else { return [] }
+                    return s[s.index(after: a)..<b].split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+                }
+                if t.contains("channels:") { pendingChannel = list(t).first.flatMap { Int($0) } }
+                if t.hasPrefix("names:"), let c = pendingChannel { chain[c] = list(t); pendingChannel = nil }
             }
         }
-        do { try p.run() } catch { return false }
-        process = p; runningConfig = config
-        return true
-    }
-
-    func stop() {
-        guard let p = process else { return }
-        process = nil; runningConfig = nil
-        p.terminate()
-        p.waitUntilExit()
-    }
-
-    /// Swaps to another config file without stopping the sound, as long as the devices stay the same.
-    /// Swaps go one at a time over the engine's control port and the latest request always wins, so fast
-    /// toggling can never leave the engine on an older choice than the page shows.
-    private var wanted: URL?
-    private var swapping = false
-    func switchTo(_ config: URL) {
-        guard isRunning else { return }
-        runningConfig = config
-        wanted = config
-        pumpSwitch()
-    }
-    private func pumpSwitch() {
-        guard !swapping, let target = wanted, isRunning else { return }
-        wanted = nil; swapping = true
-        let path = String(data: try! JSONSerialization.data(withJSONObject: [target.path]), encoding: .utf8)!.dropFirst().dropLast()
-        let task = URLSession.shared.webSocketTask(with: URL(string: "ws://127.0.0.1:\(port)")!)
-        task.resume()
-        let finish: (Bool) -> Void = { [weak self] ok in
-            task.cancel(with: .normalClosure, reason: nil)
-            DispatchQueue.main.async {
-                guard let self else { return }
-                self.swapping = false
-                if !ok { self.stop(); _ = self.start(config: self.wanted ?? target); self.wanted = nil; return }
-                self.pumpSwitch()
-            }
-        }
-        task.send(.string("{\"SetConfigFilePath\": \(path)}")) { err in
-            guard err == nil else { return finish(false) }
-            task.receive { r in
-                guard case .success = r else { return finish(false) }
-                task.send(.string("\"Reload\"")) { err in
-                    guard err == nil else { return finish(false) }
-                    task.receive { r in if case .success = r { finish(true) } else { finish(false) } }
+        var eq = EQFile()
+        for c in 0..<2 {
+            for n in chain[c] ?? [] {
+                guard let f = filters[n] else { continue }
+                let p = f.p
+                if f.type == "Gain" { eq.preamp[c] += Double(p["gain"] ?? "") ?? 0 }
+                else if f.type == "Biquad", p["type"] == "Peaking", let fr = Double(p["freq"] ?? ""), let q = Double(p["q"] ?? ""), let g = Double(p["gain"] ?? "") {
+                    eq.bands[c].append(Band(freq: fr, q: q, gain: g))
                 }
             }
         }
+        return eq
+    }
+}
+
+/// Biquad coefficients for both ears at one sample rate, handed to the audio thread as a whole.
+final class Coefficients {
+    static let maxBands = 32
+    let pre: (Float, Float)
+    let counts: (Int, Int)
+    let c: UnsafeMutablePointer<Float>  // [channel][band][b0 b1 b2 a1 a2]
+
+    /// RBJ peaking filters, the same ones the page draws and CamillaDSP ran.
+    init(_ eq: EQFile, rate: Double) {
+        c = .allocate(capacity: 2 * Self.maxBands * 5); c.initialize(repeating: 0, count: 2 * Self.maxBands * 5)
+        pre = (Float(pow(10, eq.preamp[0] / 20)), Float(pow(10, eq.preamp[1] / 20)))
+        var n = [0, 0]
+        for ch in 0..<2 {
+            for b in eq.bands[ch].prefix(Self.maxBands) where b.freq < rate / 2 {
+                let A = pow(10, b.gain / 40), w0 = 2 * Double.pi * b.freq / rate, alpha = sin(w0) / (2 * b.q), cw = cos(w0)
+                let a0 = 1 + alpha / A
+                let k = (ch * Self.maxBands + n[ch]) * 5
+                c[k] = Float((1 + alpha * A) / a0); c[k + 1] = Float(-2 * cw / a0); c[k + 2] = Float((1 - alpha * A) / a0)
+                c[k + 3] = Float(-2 * cw / a0); c[k + 4] = Float((1 - alpha / A) / a0)
+                n[ch] += 1
+            }
+        }
+        counts = (n[0], n[1])
+    }
+    deinit { c.deallocate() }
+}
+
+/// Reads the private TCC framework's answer for System Audio Recording. Apple offers no public call to
+/// check or ask for it, and without it a tap only delivers silence while the real sound stays muted.
+enum SystemAudioPermission {
+    enum State { case granted, denied, unknown }
+    private typealias Preflight = @convention(c) (CFString, CFDictionary?) -> Int
+    private typealias Request = @convention(c) (CFString, CFDictionary?, @escaping @convention(block) (Bool) -> Void) -> Void
+    private static let tcc = dlopen("/System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC", RTLD_NOW)
+    private static let service = "kTCCServiceAudioCapture" as CFString
+
+    static var state: State {
+        guard let tcc, let sym = dlsym(tcc, "TCCAccessPreflight") else { return .unknown }
+        switch unsafeBitCast(sym, to: Preflight.self)(service, nil) { case 0: return .granted; case 1: return .denied; default: return .unknown }
+    }
+    /// Shows macOS's System Audio Recording prompt once; the answer comes back on the main thread.
+    static func request(_ done: @escaping (Bool) -> Void) {
+        guard let tcc, let sym = dlsym(tcc, "TCCAccessRequest") else { return done(true) }
+        unsafeBitCast(sym, to: Request.self)(service, nil) { ok in DispatchQueue.main.async { done(ok) } }
+    }
+}
+
+/// Plays the Mac's sound through the tuning. A Core Audio process tap takes what every other app plays
+/// (they are muted while the tap runs), and a private aggregate device made of the tap and the chosen
+/// output runs the EQ in one callback on the device's own clock. No driver, no microphone.
+final class Engine {
+    private(set) var runningConfig: URL?
+    private(set) var deviceUID: String?
+    private var tapID = AudioObjectID(kAudioObjectUnknown)
+    private var aggID = AudioObjectID(kAudioObjectUnknown)
+    private var procID: AudioDeviceIOProcID?
+    private var rate: Double = 48000
+    private var eq = EQFile()
+
+    // Shared with the audio thread: the latest coefficients behind a lock the audio thread only tries.
+    private let lock: UnsafeMutablePointer<os_unfair_lock> = { let l = UnsafeMutablePointer<os_unfair_lock>.allocate(capacity: 1); l.initialize(to: os_unfair_lock()); return l }()
+    private var pending: Coefficients?
+    private let state: UnsafeMutablePointer<Float> = { let s = UnsafeMutablePointer<Float>.allocate(capacity: 2 * Coefficients.maxBands * 2); s.initialize(repeating: 0, count: 2 * Coefficients.maxBands * 2); return s }()
+
+    var isRunning: Bool { procID != nil }
+
+    /// Starts (or keeps) the tuning on this device with this file. Returns false if Core Audio refused.
+    func start(device: OutputDevice, config: URL) -> Bool {
+        if isRunning, deviceUID == device.uid { switchTo(config); return true }
+        stop()
+        guard let file = EQFile.load(config) else { return false }
+        eq = file; runningConfig = config; deviceUID = device.uid
+
+        // Leave this app out of the tap, so its own output is never captured again.
+        var exclude: [AudioObjectID] = []
+        var addr = Audio.address(kAudioHardwarePropertyTranslatePIDToProcessObject)
+        var pid = getpid(), me = AudioObjectID(kAudioObjectUnknown), size = UInt32(MemoryLayout<AudioObjectID>.size)
+        if AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, UInt32(MemoryLayout<pid_t>.size), &pid, &size, &me) == noErr, me != kAudioObjectUnknown { exclude = [me] }
+
+        let desc = CATapDescription(stereoGlobalTapButExcludeProcesses: exclude)
+        desc.uuid = UUID()
+        desc.muteBehavior = .mutedWhenTapped // other apps are silent only while this engine is playing them
+        desc.isPrivate = true
+        desc.name = "Crystal Spectrum"
+        guard AudioHardwareCreateProcessTap(desc, &tapID) == noErr else { return fail() }
+
+        let agg: [String: Any] = [
+            kAudioAggregateDeviceNameKey: "Crystal Spectrum",
+            kAudioAggregateDeviceUIDKey: "com.jpardoe.crystalspectrum.\(UUID().uuidString)",
+            kAudioAggregateDeviceMainSubDeviceKey: device.uid,
+            kAudioAggregateDeviceIsPrivateKey: true,
+            kAudioAggregateDeviceIsStackedKey: false,
+            kAudioAggregateDeviceTapAutoStartKey: true,
+            kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: device.uid]],
+            kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: desc.uuid.uuidString, kAudioSubTapDriftCompensationKey: true]],
+        ]
+        guard AudioHardwareCreateAggregateDevice(agg as CFDictionary, &aggID) == noErr else { return fail() }
+        rate = Double(Audio.sampleRate(aggID))
+        install(Coefficients(eq, rate: rate))
+
+        guard AudioDeviceCreateIOProcIDWithBlock(&procID, aggID, nil, { [unowned self] _, input, _, output, _ in
+            self.render(input, output)
+        }) == noErr, let procID else { return fail() }
+        muteDeviceInputs(procID, device)
+        guard AudioDeviceStart(aggID, procID) == noErr else { return fail() }
+
+        var rateAddr = Audio.address(kAudioDevicePropertyNominalSampleRate)
+        AudioObjectAddPropertyListenerBlock(aggID, &rateAddr, DispatchQueue.main) { [weak self] _, _ in
+            guard let self, self.isRunning else { return }
+            self.rate = Double(Audio.sampleRate(self.aggID)); self.install(Coefficients(self.eq, rate: self.rate))
+        }
+        return true
     }
 
-    /// Re-reads the config file without a gap in the sound; restarts if the engine does not answer.
-    func reload() {
-        guard isRunning, let cfg = runningConfig else { return }
-        let task = URLSession.shared.webSocketTask(with: URL(string: "ws://127.0.0.1:\(port)")!)
-        task.resume()
-        task.send(.string("\"Reload\"")) { [weak self] err in
-            task.cancel(with: .normalClosure, reason: nil)
-            if err != nil { DispatchQueue.main.async { self?.stop(); _ = self?.start(config: cfg) } }
+    /// A headset's own microphone is part of the aggregate device. Switching its streams off for this
+    /// callback keeps the microphone closed; only the tap's stream, which comes last, stays on.
+    private func muteDeviceInputs(_ proc: AudioDeviceIOProcID, _ device: OutputDevice) {
+        guard Audio.inputStreams(device.id) > 0 else { return }
+        var addr = Audio.address(kAudioDevicePropertyIOProcStreamUsage, kAudioObjectPropertyScopeInput)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(aggID, &addr, 0, nil, &size) == noErr, size > 0 else { return }
+        let raw = UnsafeMutableRawPointer.allocate(byteCount: Int(size), alignment: 16)
+        defer { raw.deallocate() }
+        raw.storeBytes(of: unsafeBitCast(proc, to: UnsafeMutableRawPointer.self), as: UnsafeMutableRawPointer.self)
+        guard AudioObjectGetPropertyData(aggID, &addr, 0, nil, &size, raw) == noErr else { return }
+        let usage = raw.assumingMemoryBound(to: AudioHardwareIOProcStreamUsage.self)
+        let n = Int(usage.pointee.mNumberStreams)
+        withUnsafeMutablePointer(to: &usage.pointee.mStreamIsOn) { first in
+            let on = UnsafeMutableRawPointer(first).assumingMemoryBound(to: UInt32.self)
+            for i in 0..<n { on[i] = i >= n - 1 ? 1 : 0 } // the tap is the last input stream
+        }
+        AudioObjectSetPropertyData(aggID, &addr, 0, nil, size, raw)
+    }
+
+    private func fail() -> Bool { stop(); return false }
+
+    private func install(_ c: Coefficients) {
+        os_unfair_lock_lock(lock); pending = c; os_unfair_lock_unlock(lock)
+    }
+
+    /// Plays another tuning file on the same device without a gap.
+    func switchTo(_ config: URL) {
+        guard isRunning, let file = EQFile.load(config) else { return }
+        eq = file; runningConfig = config
+        install(Coefficients(eq, rate: rate))
+    }
+
+    /// Re-reads the current file, after the page saved a change to it.
+    func reload() { if let c = runningConfig { switchTo(c) } }
+
+    func stop() {
+        if let procID { AudioDeviceStop(aggID, procID); AudioDeviceDestroyIOProcID(aggID, procID) }
+        procID = nil
+        if aggID != kAudioObjectUnknown { AudioHardwareDestroyAggregateDevice(aggID); aggID = AudioObjectID(kAudioObjectUnknown) }
+        if tapID != kAudioObjectUnknown { AudioHardwareDestroyProcessTap(tapID); tapID = AudioObjectID(kAudioObjectUnknown) }
+        runningConfig = nil; deviceUID = nil
+        state.update(repeating: 0, count: 2 * Coefficients.maxBands * 2)
+    }
+
+    // MARK: Audio thread
+
+    private var active: Coefficients?
+
+    private func render(_ input: UnsafePointer<AudioBufferList>, _ output: UnsafeMutablePointer<AudioBufferList>) {
+        if os_unfair_lock_trylock(lock) {
+            if let p = pending { active = p; pending = nil }
+            os_unfair_lock_unlock(lock)
+        }
+        let outs = UnsafeMutableAudioBufferListPointer(output)
+        // The tap's stereo samples: the last input buffers, interleaved in one buffer or one per channel.
+        let ins = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
+        var lp: UnsafeMutablePointer<Float>?, rp: UnsafeMutablePointer<Float>?, ls = 1, rs = 1, inFrames = 0
+        if let last = ins.last, let d = last.mData {
+            let ch = max(1, Int(last.mNumberChannels)), p = d.assumingMemoryBound(to: Float.self)
+            inFrames = Int(last.mDataByteSize) / (4 * ch)
+            if ch >= 2 { lp = p; rp = p + 1; ls = ch; rs = ch }
+            else if ins.count >= 2, let d0 = ins[ins.count - 2].mData { lp = d0.assumingMemoryBound(to: Float.self); rp = p }
+            else { lp = p; rp = p }
+        }
+        guard let c = active, let lp, let rp, inFrames > 0 else {
+            for b in outs { if let d = b.mData { memset(d, 0, Int(b.mDataByteSize)) } }
+            return
+        }
+        // Run the EQ into the first two output channels; any others stay silent.
+        var g = 0
+        for b in outs {
+            guard let d = b.mData else { continue }
+            let ch = max(1, Int(b.mNumberChannels)), out = d.assumingMemoryBound(to: Float.self)
+            let frames = min(inFrames, Int(b.mDataByteSize) / (4 * ch))
+            memset(d, 0, Int(b.mDataByteSize))
+            for k in 0..<ch where g + k < 2 {
+                let e = g + k
+                let src = e == 0 ? lp : rp, stride = e == 0 ? ls : rs
+                let n = e == 0 ? c.counts.0 : c.counts.1, gain = e == 0 ? c.pre.0 : c.pre.1
+                let cf = c.c + e * Coefficients.maxBands * 5, z = state + e * Coefficients.maxBands * 2
+                for i in 0..<frames {
+                    var x = src[i * stride] * gain
+                    for j in 0..<n {
+                        let k5 = cf + j * 5, z2 = z + j * 2
+                        let y = k5[0] * x + z2[0]
+                        z2[0] = k5[1] * x - k5[3] * y + z2[1]
+                        z2[1] = k5[2] * x - k5[4] * y
+                        x = y
+                    }
+                    out[i * ch + k] = max(-1, min(1, x))
+                }
+            }
+            g += ch
         }
     }
 }
@@ -368,24 +539,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
     private var testing = false            // a hearing test is playing: route straight to the device, EQ off
     private var expectedDefault: AudioDeviceID = 0
     private var lastError: String?
-    private var failures = 0
+    private var askedPermission = false
 
     func applicationDidFinishLaunching(_ note: Notification) {
         let firstRun = !FileManager.default.fileExists(atPath: Store.settingsURL.path)
-        engine.stopStrays()
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let menu = NSMenu(); menu.delegate = self
         statusItem.menu = menu
 
-        engine.onUnexpectedExit = { [weak self] in
-            guard let self else { return }
-            self.failures += 1
-            self.lastError = "The tuning stopped. Sound is going straight to the device."
-            if self.failures < 3 { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.apply() } }
-            else { self.routeDirect(self.currentDevice()) }
+        // Upgrading from the BlackHole versions: the output still points at BlackHole, with the user's volume on it.
+        if let bh = Audio.blackHole(), Audio.defaultOutput() == bh.id, let d = currentDevice() {
+            if let v = Audio.volume(bh.id) { Audio.setVolume(d.id, v) }
+            setDefault(d.id)
         }
         Audio.listen(kAudioHardwarePropertyDevices) { [weak self] in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self?.failures = 0; self?.apply() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self?.apply() }
         }
         Audio.listen(kAudioHardwarePropertyDefaultOutputDevice) { [weak self] in self?.defaultChanged() }
         apply()
@@ -399,7 +567,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
 
     func applicationWillTerminate(_ note: Notification) {
         engine.stop()
-        if let d = currentDevice() { handOverVolume(to: d); Audio.setDefaultOutput(d.id) }
+        if let d = currentDevice() { Audio.setDefaultOutput(d.id) }
     }
 
     // MARK: Routing
@@ -415,41 +583,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
     private func apply() {
         guard let dev = currentDevice() else { updateIcon(); return }
         if testing, windowUID == dev.uid { routeDirect(dev); return }
-        if settings.enabled, Store.hasEQ(dev.uid), let bh = Audio.blackHole() {
-            let wasRunning = engine.isRunning
-            if !wasRunning { Audio.setVolume(bh.id, Audio.volume(dev.id) ?? 0.5) } // keep the loudness the user had
-            Audio.setVolume(dev.id, 1.0) // the device sits behind the EQ, so its own volume stays full
-            let config = compareOff && windowUID == dev.uid ? Store.compareURL : Store.eqURL(dev.uid)
-            // Between the tuning and its Off file the devices are the same, so swap without a gap.
-            if engine.isRunning, let r = engine.runningConfig, r != config, [r, config].allSatisfy({ $0 == Store.compareURL || $0 == Store.eqURL(dev.uid) }) {
-                engine.switchTo(config); setDefault(bh.id)
-            }
-            else if engine.start(config: config) {
-                setDefault(bh.id)
-                if !wasRunning { lastError = nil }
-            } else {
-                lastError = "The tuning could not start."
-                routeDirect(dev)
-            }
-        } else {
-            if settings.enabled, Audio.blackHole() == nil { lastError = "The sound driver is not installed yet." }
-            routeDirect(dev)
+        guard settings.enabled, Store.hasEQ(dev.uid) else { routeDirect(dev); return }
+        switch SystemAudioPermission.state {
+        case .denied:
+            lastError = "Allow System Audio Recording to hear the tuning."
+            routeDirect(dev); return
+        case .unknown where !askedPermission:
+            // macOS asks once. The tuning starts as soon as the answer comes back.
+            askedPermission = true
+            SystemAudioPermission.request { [weak self] _ in self?.apply() }
+            routeDirect(dev); return
+        default: break
         }
+        setDefault(dev.id)
+        let config = compareOff && windowUID == dev.uid ? Store.compareURL : Store.eqURL(dev.uid)
+        if engine.start(device: dev, config: config) { lastError = nil }
+        else { lastError = "The tuning could not start."; routeDirect(dev) }
         updateIcon()
     }
 
     private func routeDirect(_ dev: OutputDevice?) {
-        let wasRunning = engine.isRunning
         engine.stop()
         guard let dev else { return }
-        if wasRunning { handOverVolume(to: dev) }
         setDefault(dev.id)
         updateIcon()
-    }
-
-    /// When the EQ goes away, give the device the volume the user had on BlackHole.
-    private func handOverVolume(to dev: OutputDevice) {
-        if let bh = Audio.blackHole(), Audio.defaultOutput() == bh.id, let v = Audio.volume(bh.id) { Audio.setVolume(dev.id, v) }
     }
 
     private func setDefault(_ id: AudioDeviceID) {
@@ -518,10 +675,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
             let e = NSMenuItem(title: err, action: nil, keyEquivalent: ""); e.isEnabled = false
             menu.addItem(e)
         }
-        if Audio.blackHole() == nil {
-            let inst = NSMenuItem(title: "Install the sound driver…", action: #selector(installDriver), keyEquivalent: "")
-            inst.target = self
-            menu.addItem(inst)
+        if settings.enabled, SystemAudioPermission.state == .denied {
+            let allow = NSMenuItem(title: "Open System Audio Recording settings…", action: #selector(openAudioPrivacy), keyEquivalent: "")
+            allow.target = self
+            menu.addItem(allow)
         }
         menu.addItem(.separator())
         let header = NSMenuItem(title: "Output", action: nil, keyEquivalent: ""); header.isEnabled = false
@@ -554,7 +711,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
     private func setEnabled(_ on: Bool) {
         settings.enabled = on; Store.save(settings)
         compareOff = false
-        failures = 0; lastError = nil
+        lastError = nil
         apply()
         pushStateToPage()
         // Turning on a device that has never been tuned: start its setup.
@@ -564,7 +721,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
     private func select(_ d: OutputDevice) {
         let wasRunning = engine.isRunning
         settings.selectedUID = d.uid; Store.save(settings)
-        failures = 0; lastError = nil
+        lastError = nil
         if wasRunning { engine.stop() }
         apply()
         if settings.enabled, !Store.hasEQ(d.uid) { openSettings(d) }
@@ -581,11 +738,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
 
     @objc private func quit() { NSApp.terminate(nil) }
 
-    /// Opens the BlackHole 2ch installer that ships inside the app. macOS asks for the password and
-    /// installs it; the device listener then starts the tuning on its own.
-    @objc private func installDriver() {
-        guard let pkg = Bundle.main.url(forResource: "BlackHole2ch", withExtension: "pkg") else { return }
-        NSWorkspace.shared.open(pkg)
+    /// After a no, macOS keeps the System Audio Recording switch in Privacy & Security.
+    @objc private func openAudioPrivacy() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture")!)
     }
 
     /// First launch on a new Mac: explain the menu bar icon, offer the sound driver, then open the setup.
@@ -593,16 +748,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
         NSApp.activate(ignoringOtherApps: true)
         let a = NSAlert()
         a.messageText = "Welcome to Crystal Spectrum"
-        if Audio.blackHole() == nil {
-            a.informativeText = "Crystal Spectrum lives in the menu bar, under the ear icon. It tunes your Mac's sound to your hearing.\n\nIt needs a free sound driver called BlackHole to pass your sound through the tuning. Install it now? macOS asks for your password. You can start the hearing test while it installs."
-            a.addButton(withTitle: "Install the driver")
-            a.addButton(withTitle: "Later")
-            if a.runModal() == .alertFirstButtonReturn { installDriver() }
-        } else {
-            a.informativeText = "Crystal Spectrum lives in the menu bar, under the ear icon. It tunes your Mac's sound to your hearing. Start with a short hearing test."
-            a.addButton(withTitle: "Start")
-            a.runModal()
-        }
+        a.informativeText = "Crystal Spectrum lives in the menu bar, under the ear icon. It tunes your Mac's sound to your hearing. Start with a short hearing test.\n\nWhen the tuning first starts, macOS asks to let Crystal Spectrum record system audio. That is how it passes your sound through the tuning. Nothing is recorded or sent anywhere."
+        a.addButton(withTitle: "Start")
+        a.runModal()
         Store.save(settings)
         if let d = currentDevice() { openSettings(d) }
     }

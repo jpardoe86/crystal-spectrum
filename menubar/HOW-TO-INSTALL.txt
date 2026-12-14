@@ -2,7 +2,7 @@ CRYSTAL SPECTRUM - HOW TO INSTALL
 
 Crystal Spectrum tunes your Mac's sound to your hearing. It runs a short hearing test
 for each ear, then adjusts your headphones or speakers to match. It works on
-any Mac with macOS 13 (Ventura) or later.
+any Mac with macOS 14.2 (Sonoma) or later.
 
 1. Drag "Crystal Spectrum.app" into your Applications folder.
 
@@ -16,19 +16,18 @@ any Mac with macOS 13 (Ventura) or later.
    c. Scroll down to the message about Crystal Spectrum and click Open Anyway.
    d. Enter your password, then click Open Anyway again.
 
-   macOS 13 or 14:
+   macOS 14:
    a. In Applications, hold Control and click Crystal Spectrum, then click Open.
    b. Click Open again in the message.
 
    You only need to do this once.
 
-3. Install the sound driver. On first launch Crystal Spectrum offers to install a
-   free sound driver called BlackHole, which it needs to pass your sound
-   through the tuning. Click Install the driver and follow the installer.
-   You can also install it later from the ear icon in the menu bar.
-
-4. Do the hearing test. Crystal Spectrum opens a setup window for your current
+3. Do the hearing test. Crystal Spectrum opens a setup window for your current
    headphones or speakers. Follow the steps in a quiet room.
+
+4. Allow system audio. When the tuning first starts, macOS asks to let
+   Crystal Spectrum record system audio. Click Allow. That is how it passes
+   your sound through the tuning. Nothing is recorded or sent anywhere.
 
 USING IT
 
