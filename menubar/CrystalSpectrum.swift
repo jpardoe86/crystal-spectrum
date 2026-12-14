@@ -161,6 +161,8 @@ enum Store {
     }
     static func profileURL(_ uid: String) -> URL { dir.appendingPathComponent("\(key(uid)).json") }
     static func eqURL(_ uid: String) -> URL { dir.appendingPathComponent("\(key(uid)).yml") }
+    /// The flat EQ the page plays for "Off" while comparing, at the tuning's loudness.
+    static let compareURL = dir.appendingPathComponent("compare-off.yml")
     static func hasEQ(_ uid: String) -> Bool { FileManager.default.fileExists(atPath: eqURL(uid).path) }
 
     static func loadSettings() -> Settings {
@@ -187,6 +189,20 @@ final class Engine {
 
     var isRunning: Bool { process?.isRunning == true }
 
+    /// Stops engines left behind by an earlier copy of the app (after a crash or a forced quit). One would keep
+    /// the control port, so this copy's switches would go to a stranger playing an old file.
+    func stopStrays() {
+        let find = Process(), out = Pipe()
+        find.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
+        find.arguments = ["-f", binary.path]
+        find.standardOutput = out
+        guard (try? find.run()) != nil else { return }
+        find.waitUntilExit()
+        let text = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        for pid in text.split(separator: "\n").compactMap({ Int32($0) }) where pid != process?.processIdentifier { kill(pid, SIGTERM) }
+        if !text.isEmpty { usleep(300_000) }
+    }
+
     func start(config: URL) -> Bool {
         if isRunning, runningConfig == config { return true }
         stop()
@@ -210,6 +226,44 @@ final class Engine {
         process = nil; runningConfig = nil
         p.terminate()
         p.waitUntilExit()
+    }
+
+    /// Swaps to another config file without stopping the sound, as long as the devices stay the same.
+    /// Swaps go one at a time over the engine's control port and the latest request always wins, so fast
+    /// toggling can never leave the engine on an older choice than the page shows.
+    private var wanted: URL?
+    private var swapping = false
+    func switchTo(_ config: URL) {
+        guard isRunning else { return }
+        runningConfig = config
+        wanted = config
+        pumpSwitch()
+    }
+    private func pumpSwitch() {
+        guard !swapping, let target = wanted, isRunning else { return }
+        wanted = nil; swapping = true
+        let path = String(data: try! JSONSerialization.data(withJSONObject: [target.path]), encoding: .utf8)!.dropFirst().dropLast()
+        let task = URLSession.shared.webSocketTask(with: URL(string: "ws://127.0.0.1:\(port)")!)
+        task.resume()
+        let finish: (Bool) -> Void = { [weak self] ok in
+            task.cancel(with: .normalClosure, reason: nil)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.swapping = false
+                if !ok { self.stop(); _ = self.start(config: self.wanted ?? target); self.wanted = nil; return }
+                self.pumpSwitch()
+            }
+        }
+        task.send(.string("{\"SetConfigFilePath\": \(path)}")) { err in
+            guard err == nil else { return finish(false) }
+            task.receive { r in
+                guard case .success = r else { return finish(false) }
+                task.send(.string("\"Reload\"")) { err in
+                    guard err == nil else { return finish(false) }
+                    task.receive { r in if case .success = r { finish(true) } else { finish(false) } }
+                }
+            }
+        }
     }
 
     /// Re-reads the config file without a gap in the sound; restarts if the engine does not answer.
@@ -310,6 +364,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
     private var window: NSWindow?
     private var web: WKWebView?
     private var windowUID: String?
+    private var compareOff = false         // the page is comparing with Off: play the flat file, same loudness
     private var testing = false            // a hearing test is playing: route straight to the device, EQ off
     private var expectedDefault: AudioDeviceID = 0
     private var lastError: String?
@@ -317,6 +372,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
 
     func applicationDidFinishLaunching(_ note: Notification) {
         let firstRun = !FileManager.default.fileExists(atPath: Store.settingsURL.path)
+        engine.stopStrays()
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let menu = NSMenu(); menu.delegate = self
         statusItem.menu = menu
@@ -363,7 +419,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
             let wasRunning = engine.isRunning
             if !wasRunning { Audio.setVolume(bh.id, Audio.volume(dev.id) ?? 0.5) } // keep the loudness the user had
             Audio.setVolume(dev.id, 1.0) // the device sits behind the EQ, so its own volume stays full
-            if engine.start(config: Store.eqURL(dev.uid)) {
+            let config = compareOff && windowUID == dev.uid ? Store.compareURL : Store.eqURL(dev.uid)
+            // Between the tuning and its Off file the devices are the same, so swap without a gap.
+            if engine.isRunning, let r = engine.runningConfig, r != config, [r, config].allSatisfy({ $0 == Store.compareURL || $0 == Store.eqURL(dev.uid) }) {
+                engine.switchTo(config); setDefault(bh.id)
+            }
+            else if engine.start(config: config) {
                 setDefault(bh.id)
                 if !wasRunning { lastError = nil }
             } else {
@@ -492,6 +553,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
 
     private func setEnabled(_ on: Bool) {
         settings.enabled = on; Store.save(settings)
+        compareOff = false
         failures = 0; lastError = nil
         apply()
         pushStateToPage()
@@ -595,6 +657,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
         web?.configuration.userContentController.removeScriptMessageHandler(forName: "tuner")
         web = nil; window = nil; windowUID = nil
         if testing { testing = false; apply() }
+        if compareOff { compareOff = false; apply() } // never leave the tuning on Off once the window is gone
         NSApp.setActivationPolicy(.accessory)
     }
 
@@ -609,6 +672,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
                 let hadEQ = Store.hasEQ(uid)
                 try? yaml.write(to: Store.eqURL(uid), atomically: true, encoding: .utf8)
                 if engine.runningConfig == Store.eqURL(uid) { engine.reload() }
+                else if compareOff { /* the tuning is picked up when the page leaves Off */ }
                 else if !hadEQ, !testing { apply() }
             }
         case "mode":
@@ -623,6 +687,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
             }
         case "eq":
             setEnabled((body["on"] as? Bool) ?? true)
+        case "compare":
+            // Off while comparing: same running engine, flat EQ at the tuning's loudness. No gap, no volume jump.
+            let off = (body["off"] as? Bool) ?? false
+            if off, let yaml = body["yaml"] as? String { try? yaml.write(to: Store.compareURL, atomically: true, encoding: .utf8) }
+            compareOff = off
+            if engine.isRunning { engine.switchTo(off ? Store.compareURL : Store.eqURL(uid)) }
         case "micSettings":
             // macOS asks for the microphone only once; after a no, the switch lives in System Settings.
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)

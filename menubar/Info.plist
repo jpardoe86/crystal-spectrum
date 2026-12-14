@@ -8,8 +8,8 @@
   <key>CFBundleExecutable</key><string>CrystalSpectrum</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleVersion</key><string>3</string>
-  <key>CFBundleShortVersionString</key><string>1.2</string>
+  <key>CFBundleVersion</key><string>4</string>
+  <key>CFBundleShortVersionString</key><string>1.3</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>Crystal Spectrum listens to the BlackHole sound device so it can tune your Mac's sound before sending it to your headphones or speakers. When you choose to auto-tune your speakers, it also listens with the microphone to tones it plays, for about 40 seconds.</string>
