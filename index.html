@@ -100,11 +100,27 @@
   #eqReadout { min-height:24px; font-variant-numeric:tabular-nums; }
   ol.guide { padding-left:22px; margin:0 0 14px; } ol.guide li { margin-bottom:10px; } ol.guide li::marker { color:#b9a8ff; font-weight:700; }
   #pitchGuide td, #pitchGuide th { text-align:left; }
+  /* Simple shows only what everyone needs; Advanced adds the per-pitch controls. */
+  body:not(.advanced) .adv-only { display:none !important; }
+  .topbar { display:flex; justify-content:flex-end; align-items:center; gap:10px; margin:0 0 6px; }
+  .topbar .seg { height:34px; padding:2px; } .topbar .seg button { height:28px; font-size:13px; padding:0 12px; }
+  dialog#howto { width:min(680px, calc(100vw - 32px)); max-height:calc(100vh - 80px); padding:0; border:1px solid var(--line); border-radius:20px;
+    background:#0b0f2e; color:var(--ink); box-shadow:0 30px 80px rgba(0,0,0,.7); }
+  dialog#howto::backdrop { background:rgba(3,4,16,.7); backdrop-filter:blur(4px); }
+  dialog#howto .head { position:sticky; top:0; display:flex; justify-content:space-between; align-items:center; padding:18px 24px; background:#0b0f2e; border-bottom:1px solid var(--line); }
+  dialog#howto .head h2 { margin:0; }
+  dialog#howto .body { padding:8px 24px 24px; }
+  dialog#howto h3 { font-size:16px; margin:20px 0 8px; color:#d6dbff; }
+  td input[type=number] { width:64px; font:inherit; font-size:13px; padding:3px 6px; border:1px solid var(--line); border-radius:8px; background:rgba(0,0,0,.3); color:var(--ink); text-align:right; }
   @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
 </style>
 </head>
 <body>
 <main>
+  <div class="topbar">
+    <div class="seg hidden" id="modeSeg" title="Simple keeps it to the essentials. Advanced lets you shape each pitch."><button data-m="simple" class="on">Simple</button><button data-m="advanced">Advanced</button></div>
+    <button class="ghost" id="howToBtn">How to</button>
+  </div>
   <header class="hero">
     <canvas id="crystal" width="264" height="264" aria-hidden="true"></canvas>
     <div>
@@ -135,8 +151,7 @@
       <button id="soundcheck">Sound check</button>
       <button id="back" disabled>Back</button>
     </div>
-    <p class="muted">The beeps get quieter each time you hear one, until you can't. If you hear nothing, press <b>Nothing</b> and the next one is louder. <b>Play again</b> repeats the same quiet beep. Not sure the sound is working? <b>Sound check</b> plays one loud beep in this ear and does not count as an answer. Pressed the wrong one? <b>Back</b> undoes your last answer and replays that beep.</p>
-    <p class="muted">Keys: <b>Y</b> or <b>space</b> heard, <b>N</b> nothing, <b>R</b> play again, <b>B</b> back.</p>
+    <p class="muted small">Keys: <b>Y</b> or <b>space</b> heard, <b>N</b> nothing, <b>R</b> play again, <b>B</b> back.</p>
   </section>
 
   <section class="card hidden" id="results">
@@ -146,33 +161,33 @@
         <div class="seg" id="listenSeg"><button data-v="off">Off</button><button data-v="hearing" class="on">Hearing test</button><button data-v="mic" disabled>Microphone</button></div>
         <button class="primary" id="songBtn">Play test song</button>
       </div>
-      <p class="muted small" style="margin:8px 0 0">Play the test song, or any music, and switch between the three to choose what sounds best. The test song runs from deep bass to the highest treble, and its volume is matched across the three so the louder one does not win just for being louder.</p>
+      <p class="muted small" style="margin:8px 0 0">Play music and switch between them. Keep the one that sounds best.</p>
     </div>
     <div class="eqpanel"><svg id="eqGraph" viewBox="0 0 700 320" aria-label="EQ curve"></svg></div>
     <div class="row" style="margin:10px 0 4px; justify-content:space-between">
-      <div class="row"><span class="muted">Edit</span>
-        <div class="seg" id="earSeg"><button data-ear="B" class="on">Both ears</button><button data-ear="L">Left</button><button data-ear="R">Right</button></div>
+      <div class="row"><span class="muted adv-only">Edit</span>
+        <div class="seg adv-only" id="earSeg"><button data-ear="B" class="on">Both ears</button><button data-ear="L">Left</button><button data-ear="R">Right</button></div>
         <button class="ghost hidden" id="graphReset" title="Put every point back to the hearing-test curve">↺ Reset fine tuning</button>
       </div>
       <span class="muted small"><span class="L">● Left</span> &nbsp; <span class="R">● Right</span> &nbsp; Above the middle line is a boost.</span>
     </div>
-    <p class="muted small" id="eqReadout">Drag a numbered point up or down to fine tune that pitch.</p>
+    <p class="muted small" id="eqReadout"></p>
     <div id="spikes"></div>
     <div class="row" style="margin:12px 0">
       <label>Strength <input type="range" id="strength" min="0" max="100" value="50"><span id="strengthVal">50%</span></label>
     </div>
-    <div class="row" style="margin:12px 0">
+    <div class="row adv-only" style="margin:12px 0">
       <label>Balance <span class="L">Left</span> <input type="range" id="balance" min="-8" max="8" step="0.5" value="0"> <span class="R">Right</span> <span id="balanceVal">centre</span></label>
     </div>
-    <p class="muted">Play music, then move Balance until a centred voice sounds in the middle of your head.</p>
-
-    <table id="table"></table>
+    <p class="muted small adv-only">Move Balance until a centred voice sounds in the middle of your head.</p>
+    <h3 class="adv-only" style="margin:18px 0 6px;font-size:15px">Every pitch</h3>
+    <p class="muted small adv-only" style="margin:0 0 6px">Type an exact change for each ear, in steps of 0.5 dB, up to 6 dB either way.</p>
+    <table id="table" class="adv-only"></table>
   </section>
 
   <section class="card hidden" id="micCard">
     <h2>Auto-tune with the microphone</h2>
-    <p>Crystal Spectrum plays a short tone at 22 pitches through each speaker and listens with your Mac's built-in microphone. It then builds an EQ that evens out the speakers. It takes about 40 seconds.</p>
-    <p class="muted">This measures the speakers, not your hearing, so the two tunings can sound different. Keep the room quiet, sit back, and leave the laptop open as you normally use it. The volume is set to half while it measures.</p>
+    <p>Your Mac listens to its own speakers and evens them out. It takes about 40 seconds in a quiet room.</p>
     <div class="row"><button class="primary" id="micGo">Measure with the microphone</button></div>
     <div class="notice hidden" id="micDenied">
       <p><b>Crystal Spectrum needs the microphone for this.</b> The auto-tune listens to your speakers for about 40 seconds, then stops. Nothing is recorded or sent anywhere. Your hearing-test tuning works without it.</p>
@@ -183,35 +198,8 @@
     <p class="muted small" id="micResult"></p>
   </section>
 
-  <section class="card hidden" id="tune">
-    <h2>Fine tune, step by step</h2>
-    <p class="muted">The curve above starts from your hearing test. Fine tuning moves it from there, by up to 6 dB at each point.</p>
-    <ol class="guide">
-      <li><b>Play something.</b> Press <b>Play test song</b>, or play a song you know well with a clear voice and some bass, at your normal volume. Keep the same music for the whole session.</li>
-      <li><b>Choose a starting point.</b> Switch between <b>Off</b>, <b>Hearing test</b> and <b>Microphone</b> a few times and keep the one that sounds best. Fine tuning goes on top of whichever you choose.</li>
-      <li><b>Set Strength.</b> Raise it until voices sound clear. If anything starts to sound sharp, thin or tiring, lower it.</li>
-      <li><b>Set Balance.</b> Move it until a voice sung in the centre sounds in the middle of your head.</li>
-      <li><b>Find what bothers you.</b> With <b>Both ears</b> selected, drag one point up as far as it goes and listen to what jumps out. The table below says what each point controls. Then move it back down to where it sounds right. Try each point in turn.</li>
-      <li><b>Take some away rather than add more.</b> If something is too loud, pull its point down instead of raising the rest. Small moves of 1 to 3 dB are usually enough.</li>
-      <li><b>Fix one ear only if needed.</b> Select <b>Left</b> or <b>Right</b> when a pitch sounds different in one ear, and move that ear's point on its own.</li>
-      <li><b>Check and rest.</b> Switch the tuning off and on again to confirm it is better, not just louder. Ears tire after about 15 minutes, so come back later for a final listen.</li>
-    </ol>
-    <table id="pitchGuide">
-      <tr><th>Point</th><th>Pitch</th><th>What it controls</th></tr>
-      <tr><td>1</td><td>250 Hz</td><td>Bass body. Too much sounds boomy or muddy.</td></tr>
-      <tr><td>2</td><td>500 Hz</td><td>Warmth. Too much sounds boxy, as if in a cardboard box.</td></tr>
-      <tr><td>3</td><td>1 kHz</td><td>The middle of voices. Too much sounds nasal or honky.</td></tr>
-      <tr><td>4</td><td>2 kHz</td><td>Voice clarity. Too little sounds dull, too much sounds pushy.</td></tr>
-      <tr><td>5</td><td>3 kHz</td><td>Presence: words and consonants. Too much sounds harsh.</td></tr>
-      <tr><td>6</td><td>4 kHz</td><td>Edge and attack. Too much is tiring to listen to.</td></tr>
-      <tr><td>7</td><td>6 kHz</td><td>S and T sounds, cymbals. Too much sounds hissy.</td></tr>
-      <tr><td>8</td><td>8 kHz</td><td>Air and sparkle. Too little sounds closed in.</td></tr>
-    </table>
-    <p class="muted" style="margin-top:12px">Click a point and use the arrow keys for small steps. Double-click a point to put it back to the hearing-test value.</p>
-    <div class="row" style="margin-top:12px"><button id="tuneReset">Reset fine tuning</button></div>
-  </section>
 
-  <section class="card hidden" id="check">
+  <section class="card hidden adv-only" id="check">
     <h2>Check one pitch</h2>
     <p>Re-measure a single pitch. To find out whether a result is your ear or the headphones, wear the headphones back to front and tick the box. The beep then goes to the same ear through the other ear cup.</p>
     <div class="row">
@@ -242,6 +230,54 @@
     <textarea id="yaml" readonly></textarea>
   </section>
 </main>
+<dialog id="howto">
+  <div class="head"><h2>How to use Crystal Spectrum</h2><button class="ghost" id="howToClose" aria-label="Close">Close</button></div>
+  <div class="body">
+    <h3>1. Take the hearing test</h3>
+    <p>You hear short beeps in one ear at a time. They get quieter each time you hear one, until you can't. If you hear nothing, press <b>Nothing</b> and the next one is louder. Some rounds play nothing, so answer honestly.</p>
+    <p><b>Play again</b> repeats the same beep. <b>Sound check</b> plays one loud beep to prove the sound works, and does not count. <b>Back</b> undoes your last answer.</p>
+    <h3>2. Choose a tuning</h3>
+    <p>Press <b>Play test song</b>, or play music you know well. Switch between <b>Off</b>, <b>Hearing test</b> and <b>Microphone</b>, and keep the one that sounds best. All three play at the same loudness, so the louder one does not win just for being louder.</p>
+    <p>Raise <b>Strength</b> until voices sound clear. If anything sounds sharp, thin or tiring, lower it.</p>
+    <h3>3. Speakers: the microphone auto-tune</h3>
+    <p>For laptop speakers, <b>Measure with the microphone</b> plays tones and listens with the built-in microphone. It measures the speakers, not your hearing, so it can sound different from the hearing test. Keep the room quiet and sit back. The volume is set to half while it measures.</p>
+    <h3>4. Advanced: shape each pitch</h3>
+    <p>Switch to <b>Advanced</b> at the top to drag the numbered points, change one ear only, set Balance, type exact values and re-check a single pitch.</p>
+    <ol class="guide">
+      <li><b>Play something.</b> Press <b>Play test song</b>, or play a song you know well with a clear voice and some bass, at your normal volume. Keep the same music for the whole session.</li>
+      <li><b>Start from the tuning you chose.</b> Switch between <b>Off</b>, <b>Hearing test</b> and <b>Microphone</b> a few times and keep the one that sounds best. Fine tuning goes on top of whichever you choose.</li>
+      <li><b>Set Strength.</b> Raise it until voices sound clear. If anything starts to sound sharp, thin or tiring, lower it.</li>
+      <li><b>Set Balance.</b> Move it until a voice sung in the centre sounds in the middle of your head.</li>
+      <li><b>Find what bothers you.</b> With <b>Both ears</b> selected, drag one point up as far as it goes and listen to what jumps out. The table below says what each point controls. Then move it back down to where it sounds right. Try each point in turn.</li>
+      <li><b>Take some away rather than add more.</b> If something is too loud, pull its point down instead of raising the rest. Small moves of 1 to 3 dB are usually enough.</li>
+      <li><b>Fix one ear only if needed.</b> Select <b>Left</b> or <b>Right</b> when a pitch sounds different in one ear, and move that ear's point on its own.</li>
+      <li><b>Check and rest.</b> Switch the tuning off and on again to confirm it is better, not just louder. Ears tire after about 15 minutes, so come back later for a final listen.</li>
+    </ol>
+    <table id="pitchGuide">
+      <tr><th>Point</th><th>Pitch</th><th>What it controls</th></tr>
+      <tr><td>1</td><td>250 Hz</td><td>Bass body. Too much sounds boomy or muddy.</td></tr>
+      <tr><td>2</td><td>500 Hz</td><td>Warmth. Too much sounds boxy, as if in a cardboard box.</td></tr>
+      <tr><td>3</td><td>1 kHz</td><td>The middle of voices. Too much sounds nasal or honky.</td></tr>
+      <tr><td>4</td><td>2 kHz</td><td>Voice clarity. Too little sounds dull, too much sounds pushy.</td></tr>
+      <tr><td>5</td><td>3 kHz</td><td>Presence: words and consonants. Too much sounds harsh.</td></tr>
+      <tr><td>6</td><td>4 kHz</td><td>Edge and attack. Too much is tiring to listen to.</td></tr>
+      <tr><td>7</td><td>6 kHz</td><td>S and T sounds, cymbals. Too much sounds hissy.</td></tr>
+      <tr><td>8</td><td>8 kHz</td><td>Air and sparkle. Too little sounds closed in.</td></tr>
+    </table>
+    <p>Click a point and use the arrow keys for small steps. Double-click a point to put it back.</p>
+    <table id="pitchGuide">
+      <tr><th>Point</th><th>Pitch</th><th>What it controls</th></tr>
+      <tr><td>1</td><td>250 Hz</td><td>Bass body. Too much sounds boomy or muddy.</td></tr>
+      <tr><td>2</td><td>500 Hz</td><td>Warmth. Too much sounds boxy, as if in a cardboard box.</td></tr>
+      <tr><td>3</td><td>1 kHz</td><td>The middle of voices. Too much sounds nasal or honky.</td></tr>
+      <tr><td>4</td><td>2 kHz</td><td>Voice clarity. Too little sounds dull, too much sounds pushy.</td></tr>
+      <tr><td>5</td><td>3 kHz</td><td>Presence: words and consonants. Too much sounds harsh.</td></tr>
+      <tr><td>6</td><td>4 kHz</td><td>Edge and attack. Too much is tiring to listen to.</td></tr>
+      <tr><td>7</td><td>6 kHz</td><td>S and T sounds, cymbals. Too much sounds hissy.</td></tr>
+      <tr><td>8</td><td>8 kHz</td><td>Air and sparkle. Too little sounds closed in.</td></tr>
+    </table>
+  </div>
+</dialog>
 
 <script>
 const FREQS = [250, 500, 1000, 2000, 3000, 4000, 6000, 8000];
@@ -303,7 +339,7 @@ let saveTimer = null;
 function saveToApp(now) {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    const state = { results, strength: +$('strength').value, balance: +$('balance').value, adjust, mic, source };
+    const state = { results, strength: +$('strength').value, balance: +$('balance').value, adjust, mic, source, view };
     const msg = { type: 'save', state };
     if (results && isComplete()) { const { gains, pre } = computeGains(strength()); msg.yaml = yaml(gains, pre); }
     post(msg);
@@ -324,7 +360,7 @@ function startTest() {
   steps = steps.filter(([e, f]) => results[e][f] == null);
   stepIdx = 0; total = 2 * ORDER.length; done = total - steps.length; history = [];
   post({ type: 'mode', mode: 'test' });
-  show('test'); hide('results'); hide('tune'); hide('check'); hide('preview'); hide('export');
+  show('test'); hide('results'); hide('check'); hide('modeSeg'); hide('preview'); hide('export');
   nextStep();
 }
 
@@ -494,16 +530,21 @@ function qFor(i) {
 function strength() { return $('strength').value / 100; }
 
 function renderResults(now) {
-  show('results'); show('tune'); show('check'); if (!APP || (PROFILE && PROFILE.kind === 'speakers')) show('micCard'); show('preview'); show('export');
+  show('results'); show('check'); show('modeSeg'); if (!APP || (PROFILE && PROFILE.kind === 'speakers')) show('micCard'); show('preview'); show('export');
   const { gains, auto, preamp, pre } = computeGains(strength());
   const bal = +$('balance').value;
   $('balanceVal').textContent = bal === 0 ? 'centre' : `${Math.abs(bal)} dB ${bal > 0 ? 'right' : 'left'}`;
   $('strengthVal').textContent = $('strength').value + '%';
   lastEQ = { gains, auto }; drawGraph(); renderSpikes(); levelMatchSong();
-  let html = '<tr><th>Pitch</th><th class="L">Left hears at</th><th class="R">Right hears at</th><th class="L">Left EQ</th><th class="R">Right EQ</th></tr>';
-  for (const f of FREQS) html += `<tr><td>${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'}</td><td>${fmt(results.L[f])}</td><td>${fmt(results.R[f])}</td><td>${sign(gains.L[f])}</td><td>${sign(gains.R[f])}</td></tr>`;
-  html += `<tr><td>Overall level</td><td></td><td></td><td>${pre.L} dB</td><td>${pre.R} dB</td></tr>`;
-  $('table').innerHTML = html;
+  // Rebuilt only when nobody is typing in it, so a half-typed value is never thrown away.
+  if (forceTable || !$('table').contains(document.activeElement)) {
+    forceTable = false;
+    const cell = (e, f) => `<input type="number" step="0.5" min="${-FINE_MAX}" max="${FINE_MAX}" data-ear="${e}" data-f="${f}" value="${+(adjust[e][f] || 0)}" aria-label="${e === 'L' ? 'Left' : 'Right'} change at ${f} Hz">`;
+    let html = '<tr><th>Point</th><th>Pitch</th><th class="L">Left change</th><th class="R">Right change</th><th class="L">Left EQ</th><th class="R">Right EQ</th></tr>';
+    FREQS.forEach((f, i) => { html += `<tr><td>${i + 1}</td><td>${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'}</td><td>${cell('L', f)}</td><td>${cell('R', f)}</td><td>${sign(gains.L[f])}</td><td>${sign(gains.R[f])}</td></tr>`; });
+    html += `<tr><td></td><td>Overall level</td><td></td><td></td><td>${pre.L} dB</td><td>${pre.R} dB</td></tr>`;
+    $('table').innerHTML = html;
+  }
   // Silent rounds check for guessing: some rounds play nothing, and a "heard" there means a guess.
   const n = results.catchTrials, fa = results.falseAlarms;
   const check = !n ? '' : fa === 0
@@ -545,7 +586,7 @@ function curveDb(gains, f) {
   FREQS.forEach((f0, i) => { if (Math.abs(gains[f0]) >= 0.1) s += peakDb(f, f0, qFor(i), gains[f0]); });
   return s;
 }
-const editable = e => listenChoice() !== 'off' && (editEar === 'B' || editEar === e);
+const editable = e => view === 'advanced' && listenChoice() !== 'off' && (editEar === 'B' || editEar === e);
 const targets = () => editEar === 'B' ? ['L', 'R'] : [editEar];
 
 function drawGraph() {
@@ -948,7 +989,8 @@ function syncListen() {
   $('micGo').textContent = mic ? 'Measure again' : 'Measure with the microphone';
   levelMatchSong();
   drawGraph();
-  $('eqReadout').textContent = c === 'off' ? 'Off: no EQ. Pick Hearing test or Microphone to see and edit your curve.' : 'Drag a numbered point up or down to fine tune that pitch.';
+  $('eqReadout').textContent = c === 'off' ? 'Off: no EQ. Pick Hearing test or Microphone to see your curve.'
+    : view === 'advanced' ? 'Drag a numbered point up or down to fine tune that pitch.' : 'Your tuning. Switch to Advanced to shape each pitch yourself.';
 }
 $('listenSeg').addEventListener('click', evt => {
   const b = evt.target.closest('button'); if (!b || b.disabled) return;
@@ -1171,7 +1213,30 @@ $('download').onclick = () => {
 $('copy').onclick = () => navigator.clipboard.writeText($('yaml').value).then(() => { $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy', 1500); });
 function countDone() { return results ? ORDER.filter(f => results.L[f] != null).length + ORDER.filter(f => results.R[f] != null).length : 0; }
 function isComplete() { return countDone() === 2 * ORDER.length; }
-$('tuneReset').onclick = $('graphReset').onclick = () => { adjust = { L: {}, R: {} }; renderResults(); };
+$('graphReset').onclick = () => { adjust = { L: {}, R: {} }; renderResults(); };
+// ---------- Simple and Advanced ----------
+let view = 'simple'; // 'simple' or 'advanced'
+var forceTable = false; // set when a typed value changes, so the table redraws even while focused
+function setMode(m, persist) {
+  view = m === 'advanced' ? 'advanced' : 'simple';
+  document.body.classList.toggle('advanced', view === 'advanced');
+  $('modeSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === view));
+  if (view === 'simple') { editEar = 'B'; $('earSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.ear === 'B')); }
+  if ($('micGo')) syncListen();
+  if (!persist) return;
+  if (APP) { if (results && isComplete()) saveToApp(true); }
+  else try { localStorage.setItem('crystalSpectrumMode', view); } catch {}
+}
+$('modeSeg').addEventListener('click', evt => { const b = evt.target.closest('button'); if (b) setMode(b.dataset.m, true); });
+$('howToBtn').onclick = () => $('howto').showModal();
+$('howToClose').onclick = () => $('howto').close();
+$('howto').addEventListener('click', evt => { if (evt.target === $('howto')) $('howto').close(); }); // click outside closes
+$('table').addEventListener('change', evt => {
+  const i = evt.target.closest('input[data-ear]'); if (!i) return;
+  const v = Math.max(-FINE_MAX, Math.min(FINE_MAX, Math.round((+i.value || 0) * 2) / 2));
+  adjust[i.dataset.ear][+i.dataset.f] = v;
+  forceTable = true; renderResults();
+});
 let tuningOn = true;
 function showTuning(on) { tuningOn = on; if (!on) bypass = false; if ($('micGo')) syncListen(); }
 window.crystalSpectrumState = s => showTuning(!!s.enabled); // the app calls this when tuning is switched anywhere
@@ -1183,6 +1248,7 @@ if (APP && PROFILE) {
   if (st.adjust) adjust = { L: st.adjust.L || {}, R: st.adjust.R || {} };
   if (st.mic) mic = st.mic;
   if (st.source === 'mic' && st.mic) source = 'mic';
+  if (st.view) setMode(st.view);
   $('device').value = PROFILE.device;
   $('heroSub').innerHTML = 'Tuning <b></b>. A short hearing test for each ear, then a matching EQ.'; $('heroSub').querySelector('b').textContent = PROFILE.device;
   showTuning(PROFILE.enabled !== false);
@@ -1193,6 +1259,7 @@ if (APP && PROFILE) {
     $('prepVolume').textContent = 'Set the headphones\' own EQ to flat. The volume has been set to half for the test. Do not change it until the test is done.';
   }
 }
+if (!APP) { try { setMode(localStorage.getItem('crystalSpectrumMode')); } catch {} }
 if (results && isComplete()) {
   $('start').textContent = 'Redo the hearing test';
   if (APP) { $('setup').classList.add('compact'); $('setup').parentNode.appendChild($('setup')); $('eqTitle').textContent = 'Your EQ'; }

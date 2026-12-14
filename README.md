@@ -59,9 +59,11 @@ Laptop speakers are small and uneven. Crystal Spectrum can play tones through ea
 
 ![Speaker tuning from the microphone](docs/speakers-mic.png)
 
-### Fine tune it by ear
+### Simple by default, Advanced when you want it
 
-Drag any point on the curve up or down, for both ears or just one. A step-by-step guide explains what each point controls, such as "S and T sounds" or "bass body". If a reading looks wrong, Crystal Spectrum flags it so you can test that pitch again.
+**Simple** shows just what you need: pick the tuning that sounds best and set how strong it is. Instructions sit behind the **How to** button.
+
+**Advanced** lets you shape each pitch yourself. Drag any point on the curve, for both ears or just one, type exact values, set the left-right balance and re-check a single pitch. The **How to** guide explains what each point controls, such as "S and T sounds" or "bass body". If a reading looks wrong, Crystal Spectrum flags it so you can test that pitch again.
 
 ### Private
 
