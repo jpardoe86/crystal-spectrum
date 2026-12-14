@@ -1080,7 +1080,13 @@ $('listenSeg').addEventListener('click', evt => {
 // sub pedal and sub drops 22-110 Hz, kick 45-180 Hz, bass 80-500 Hz, pads and electric piano 150 Hz-4 kHz, sung "ah" 200 Hz-4 kHz,
 // plucks, bells and glass chimes 500 Hz-12 kHz, snare and clap 1-9 kHz, hi-hats, shaker, ride and crash 6-18 kHz.
 let songBuf = null, songSrc = null, songGain = null;
-async function makeSong() {
+// The sung line's settings. pitch in semitones, cents for fine tuning, formant scales the vowel resonances
+// (below 1 sounds deeper and darker), vibrato in percent at vibRate Hz, scoop is the slide up into each note
+// in percent, breath is the noise level, bright scales the upper resonances, low adds a voice an octave down,
+// width detunes the second voice in cents, level in dB, reverb and echo are send amounts.
+const SING = { pitch: 0, cents: 0, formant: 1, vibrato: 1.2, vibRate: 5.3, scoop: 3, breath: 0.08, bright: 1, low: 0, width: 8.6, level: 0, reverb: 0.45, echo: 0.25 };
+async function makeSong(voice0 = SING) {
+  const V = { ...SING, ...voice0 };
   const rate = 44100, bpm = 112, beat = 60 / bpm, step = beat / 4, bars = 16;
   const N = Math.round(bars * 16 * step * rate), TAIL = rate * 5; // the loop's 5 s of tail fold back onto its start
   const introBars = 4, I = Math.round(introBars * 16 * step * rate);
@@ -1223,15 +1229,17 @@ async function makeSong() {
   const riser = (t, dur) => { const f = svf(); voice(dry, t, dur, 0, n => { const s = n / rate; return f(rnd(), 300 * Math.pow(55, s / dur), 2, 1) * 0.3 * (s / dur) * (s / dur); }, [[wet, 0.6]]); };
   // Sung "ah": a breathy sawtooth with vibrato and a small scoop into each note, shaped by four vowel resonances.
   const formants = [[800, 80, 1], [1150, 90, 0.5], [2900, 120, 0.25], [3900, 130, 0.12]];
-  const sing = (t, f, dur, p, det) => {
+  const sing = (t, f, dur, p, det, gain = 1) => {
     const fs = formants.map(() => svf()), br = svf(); let ph = 0;
+    const fm = formants.map(([fc, bw, g], j) => [fc * V.formant, fc / bw, g * (j >= 2 ? V.bright : 1)]);
+    const amp = 0.85 * gain * Math.pow(10, V.level / 20), vib = V.vibrato / 100, sc = V.scoop / 100;
     voice(dry, t, dur + 0.25, p, n => {
-      const s = n / rate, fr = f * det * (1 + 0.012 * Math.sin(2 * Math.PI * 5.3 * s) * Math.min(1, s / 0.35)) * (1 - 0.03 * Math.exp(-s * 25));
+      const s = n / rate, fr = f * det * (1 + vib * Math.sin(2 * Math.PI * V.vibRate * s) * Math.min(1, s / 0.35)) * (1 - sc * Math.exp(-s * 25));
       ph = (ph + fr / rate) % 1;
-      const src = saw(ph, fr / rate) * 0.8 + rnd() * 0.08;
-      let y = 0; for (let j = 0; j < 4; j++) y += fs[j](src, formants[j][0], formants[j][0] / formants[j][1], 1) * formants[j][2];
-      return (y * 1.6 + br(rnd(), 6000, 0.8, 1) * 0.03) * Math.min(1, s / 0.07) * (s > dur ? Math.max(0, 1 - (s - dur) / 0.25) : 1) * 0.85;
-    }, [[wet, 0.45], [echo, 0.25]]);
+      const src = saw(ph, fr / rate) * 0.8 + rnd() * V.breath;
+      let y = 0; for (let j = 0; j < 4; j++) y += fs[j](src, fm[j][0], fm[j][1], 1) * fm[j][2];
+      return (y * 1.6 + br(rnd(), 6000, 0.8, 1) * 0.03 * V.breath / 0.08) * Math.min(1, s / 0.07) * (s > dur ? Math.max(0, 1 - (s - dur) / 0.25) : 1) * amp;
+    }, [[wet, V.reverb], [echo, V.echo]]);
   };
 
   // Sub pedal: a pure sine an octave under the bass (22-33 Hz), felt more than heard, swelling in slowly.
@@ -1306,7 +1314,12 @@ async function makeSong() {
                   [10,0,1.5,329.63],[10,1.5,0.5,392],[10,2,2,523.25],[11,0,2,493.88],[11,2,2,392],
                   [12,0,1.5,440],[12,1.5,0.5,523.25],[12,2,2,587.33],[13,0,2,523.25],[13,2,2,440],
                   [14,0,1,392],[14,1,1,440],[14,2,2,523.25],[15,0,3,493.88]];
-  for (const [bar, b0, n, f] of melody) { const t = (bar * 4 + b0) * beat; sing(t, f, n * beat, -0.2, 1); sing(t, f, n * beat, 0.2, 1.005); }
+  const tr = Math.pow(2, (V.pitch + V.cents / 100) / 12), wide = Math.pow(2, V.width / 1200);
+  for (const [bar, b0, n, f0] of melody) {
+    const t = (bar * 4 + b0) * beat, f = f0 * tr;
+    sing(t, f, n * beat, -0.2, 1); sing(t, f, n * beat, 0.2, wide);
+    if (V.low > 0) sing(t, f / 2, n * beat, 0, 1.002, V.low);
+  }
 
   const [loopL, loopR] = await mixdown();
 
