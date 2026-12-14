@@ -4,7 +4,7 @@
 
 Ear Tuner is a free Mac app that tests your hearing in 5 to 10 minutes, then tunes your headphones and speakers to match it. Pitches you hear less well get a gentle lift, one ear at a time. Voices sound clearer, music sounds fuller, and you stop turning the volume up to catch the detail.
 
-It lives in your menu bar and works with everything you play: Spotify, YouTube, Netflix, Zoom, games.
+It lives in your menu bar and works with everything you play: Spotify, YouTube, Netflix, Zoom, games. It also switches your sound between headphones and laptop speakers in one click, without opening System Settings.
 
 ![Your EQ after the hearing test](docs/eq-graph.png)
 
@@ -33,9 +33,13 @@ Ear Tuner measures how *you* hear and fixes only what needs fixing:
 
 That's it. Each pair of headphones and your laptop speakers get their own test and tuning. When you switch output, the tuning follows.
 
-<p align="center"><img src="docs/menu.png" width="320" alt="The Ear Tuner menu: tuning on, choose headphones or speakers"></p>
-
 ## What you get
+
+### Switch output in one click
+
+Click the ear icon to see your headphones and speakers in a list. Pick one and your sound moves there straight away, with its own tuning. No more digging through **System Settings > Sound** to change where your sound plays.
+
+<p align="center"><img src="docs/menu.png" width="320" alt="The Ear Tuner menu: tuning on, choose headphones or speakers"></p>
 
 ### A real hearing test, one ear at a time
 
