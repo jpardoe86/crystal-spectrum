@@ -1,0 +1,14 @@
+# Build output and downloaded binaries
+menubar/build/
+bin/
+*.zip
+
+# Local files that are not part of Ear Tuner
+site/
+publish-site.sh
+tinnitus.html
+tune-on.sh
+tune-off.sh
+eq.yml
+*.log
+.DS_Store

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Ear Tuner</string>
+  <key>CFBundleDisplayName</key><string>Ear Tuner</string>
+  <key>CFBundleIdentifier</key><string>com.jpardoe.eartuner</string>
+  <key>CFBundleExecutable</key><string>EarTuner</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>Ear Tuner listens to the BlackHole sound device so it can tune your Mac's sound before sending it to your headphones or speakers. When you choose to auto-tune your speakers, it also listens with the microphone to tones it plays, for about 40 seconds.</string>
+</dict>
+</plist>

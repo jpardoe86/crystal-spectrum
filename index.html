@@ -1,0 +1,1035 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ear Tuner</title>
+<style>
+  :root { --bg:#f6f5f2; --card:#fff; --ink:#1d1d1f; --muted:#6e6e73; --line:#e3e1dc; --accent:#2f6fde; --left:#2f6fde; --right:#d9573b; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141416; --card:#1e1e21; --ink:#f2f2f2; --muted:#9a9aa0; --line:#2e2e33; --accent:#5b8ff0; --left:#5b8ff0; --right:#ee7a5f; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:32px 16px 64px; }
+  h1 { font-size:28px; margin:0 0 4px; } h2 { font-size:19px; margin:0 0 12px; }
+  p { margin:0 0 12px; } .muted { color:var(--muted); } .small { font-size:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; margin:16px 0; }
+  button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:10px; padding:10px 18px; cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:disabled { opacity:.4; cursor:default; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .big { font-size:20px; padding:18px 28px; min-width:180px; }
+  .status { font-size:22px; font-weight:600; min-height:34px; }
+  .bar { height:6px; background:var(--line); border-radius:3px; overflow:hidden; margin:12px 0; }
+  .bar > div { height:100%; background:var(--accent); width:0; transition:width .3s; }
+  label { display:flex; gap:8px; align-items:center; }
+  input[type=text] { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); }
+  input[type=range] { width:220px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; font-variant-numeric:tabular-nums; }
+  th, td { padding:4px 6px; text-align:right; border-bottom:1px solid var(--line); } th:first-child, td:first-child { text-align:left; }
+  svg { width:100%; height:auto; display:block; }
+  textarea { width:100%; height:160px; font:12px ui-monospace, Menlo, monospace; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:8px; }
+  .hidden { display:none; }
+  .L { color:var(--left); } .R { color:var(--right); }
+  #setup.compact h2, #setup.compact p:not(#saved) { display:none; }
+  .app-only { display:none; } body.app .app-only { display:flex; } body.app .browser-only { display:none; }
+  /* EQ graph, styled like a studio EQ: dark panel in both themes so the curves read clearly */
+  .eqpanel { background:#17181b; border-radius:10px; padding:6px; touch-action:none; user-select:none; }
+  #eqGraph .node { cursor:ns-resize; }
+  #eqGraph .node:focus { outline:none; } #eqGraph .node:focus circle.ring { stroke:#fff; stroke-width:2; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .seg button { border:0; border-radius:0; padding:7px 14px; }
+  .seg button + button { border-left:1px solid var(--line); }
+  .seg button.on { background:var(--accent); color:#fff; }
+  .seg button:disabled { opacity:.4; }
+  .listen { border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:0 0 12px; }
+  .spike { display:flex; gap:12px; align-items:center; justify-content:space-between; background:rgba(240,179,64,.14); border:1px solid rgba(240,179,64,.5); border-radius:10px; padding:8px 12px; margin:8px 0; font-size:14px; }
+  .spike button { padding:6px 14px; white-space:nowrap; }
+  #eqReadout { min-height:24px; font-variant-numeric:tabular-nums; }
+  ol.guide { padding-left:22px; margin:0 0 12px; } ol.guide li { margin-bottom:10px; }
+  #pitchGuide td, #pitchGuide th { text-align:left; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Ear Tuner</h1>
+  <p class="muted">A short hearing test for each ear, then a matching EQ for your Mac.</p>
+
+  <section class="card" id="setup">
+    <h2>1. Before you start</h2>
+    <p id="prepWhere">Sit somewhere quiet. Put the headphones on the right way round and turn noise cancelling on.</p>
+    <p id="prepVolume">Set the headphones' own EQ to flat. Set the Mac volume to about half, and do not change it during the test.</p>
+    <p>You hear short beeps in one ear at a time. After each one, say whether you heard it. Some rounds play nothing, so answer honestly.</p>
+    <div class="row"><button class="primary big" id="start">Start the test</button><button id="reset" class="browser-only">Clear saved results</button></div>
+    <p class="muted" id="saved"></p>
+  </section>
+
+  <section class="card hidden" id="test">
+    <h2>2. Listening</h2>
+    <p class="muted" id="where"></p>
+    <div class="bar"><div id="progress"></div></div>
+    <p class="status" id="prompt">Listen…</p>
+    <div class="row">
+      <button class="primary big" id="yes" disabled>I heard it</button>
+      <button class="big" id="no" disabled>Nothing</button>
+      <button id="replay" disabled>Play again</button>
+      <button id="soundcheck">Sound check</button>
+      <button id="back" disabled>Back</button>
+    </div>
+    <p class="muted">The beeps get quieter each time you hear one, until you can't. If you hear nothing, press <b>Nothing</b> and the next one is louder. <b>Play again</b> repeats the same quiet beep. Not sure the sound is working? <b>Sound check</b> plays one loud beep in this ear and does not count as an answer. Pressed the wrong one? <b>Back</b> undoes your last answer and replays that beep.</p>
+    <p class="muted">Keys: <b>Y</b> or <b>space</b> heard, <b>N</b> nothing, <b>R</b> play again, <b>B</b> back.</p>
+  </section>
+
+  <section class="card hidden" id="results">
+    <h2 id="eqTitle">3. Your EQ</h2>
+    <div class="listen">
+      <div class="row"><b>Listen with</b>
+        <div class="seg" id="listenSeg"><button data-v="off">Off</button><button data-v="hearing" class="on">Hearing test</button><button data-v="mic" disabled>Microphone</button></div>
+        <button class="primary" id="songBtn">Play test song</button>
+      </div>
+      <p class="muted small" style="margin:8px 0 0">Play the test song, or any music, and switch between the three to choose what sounds best. The test song runs from deep bass to the highest treble, and its volume is matched across the three so the louder one does not win just for being louder.</p>
+    </div>
+    <div class="eqpanel"><svg id="eqGraph" viewBox="0 0 700 320" aria-label="EQ curve"></svg></div>
+    <div class="row" style="margin:10px 0 4px; justify-content:space-between">
+      <div class="row"><span class="muted">Edit</span>
+        <div class="seg" id="earSeg"><button data-ear="B" class="on">Both ears</button><button data-ear="L">Left</button><button data-ear="R">Right</button></div>
+      </div>
+      <span class="muted small"><span class="L">● Left</span> &nbsp; <span class="R">● Right</span> &nbsp; Above the middle line is a boost.</span>
+    </div>
+    <p class="muted small" id="eqReadout">Drag a numbered point up or down to fine tune that pitch.</p>
+    <div id="spikes"></div>
+    <div class="row" style="margin:12px 0">
+      <label>Strength <input type="range" id="strength" min="0" max="100" value="50"><span id="strengthVal">50%</span></label>
+    </div>
+    <div class="row" style="margin:12px 0">
+      <label>Balance <span class="L">Left</span> <input type="range" id="balance" min="-8" max="8" step="0.5" value="0"> <span class="R">Right</span> <span id="balanceVal">centre</span></label>
+    </div>
+    <p class="muted">Play music, then move Balance until a centred voice sounds in the middle of your head.</p>
+
+    <table id="table"></table>
+  </section>
+
+  <section class="card hidden" id="micCard">
+    <h2>Auto-tune with the microphone</h2>
+    <p>Ear Tuner plays a short tone at 22 pitches through each speaker and listens with your Mac's built-in microphone. It then builds an EQ that evens out the speakers. It takes about 40 seconds.</p>
+    <p class="muted">This measures the speakers, not your hearing, so the two tunings can sound different. Keep the room quiet, sit back, and leave the laptop open as you normally use it. The volume is set to half while it measures.</p>
+    <div class="row"><button class="primary" id="micGo">Measure with the microphone</button></div>
+    <p class="status small" id="micStatus" style="margin-top:12px;font-size:15px"></p>
+    <p class="muted small" id="micResult"></p>
+  </section>
+
+  <section class="card hidden" id="tune">
+    <h2>Fine tune, step by step</h2>
+    <p class="muted">The curve above starts from your hearing test. Fine tuning moves it from there, by up to 6 dB at each point.</p>
+    <ol class="guide">
+      <li><b>Play something.</b> Press <b>Play test song</b>, or play a song you know well with a clear voice and some bass, at your normal volume. Keep the same music for the whole session.</li>
+      <li><b>Choose a starting point.</b> Switch between <b>Off</b>, <b>Hearing test</b> and <b>Microphone</b> a few times and keep the one that sounds best. Fine tuning goes on top of whichever you choose.</li>
+      <li><b>Set Strength.</b> Raise it until voices sound clear. If anything starts to sound sharp, thin or tiring, lower it.</li>
+      <li><b>Set Balance.</b> Move it until a voice sung in the centre sounds in the middle of your head.</li>
+      <li><b>Find what bothers you.</b> With <b>Both ears</b> selected, drag one point up as far as it goes and listen to what jumps out. The table below says what each point controls. Then move it back down to where it sounds right. Try each point in turn.</li>
+      <li><b>Take some away rather than add more.</b> If something is too loud, pull its point down instead of raising the rest. Small moves of 1 to 3 dB are usually enough.</li>
+      <li><b>Fix one ear only if needed.</b> Select <b>Left</b> or <b>Right</b> when a pitch sounds different in one ear, and move that ear's point on its own.</li>
+      <li><b>Check and rest.</b> Switch the tuning off and on again to confirm it is better, not just louder. Ears tire after about 15 minutes, so come back later for a final listen.</li>
+    </ol>
+    <table id="pitchGuide">
+      <tr><th>Point</th><th>Pitch</th><th>What it controls</th></tr>
+      <tr><td>1</td><td>250 Hz</td><td>Bass body. Too much sounds boomy or muddy.</td></tr>
+      <tr><td>2</td><td>500 Hz</td><td>Warmth. Too much sounds boxy, as if in a cardboard box.</td></tr>
+      <tr><td>3</td><td>1 kHz</td><td>The middle of voices. Too much sounds nasal or honky.</td></tr>
+      <tr><td>4</td><td>2 kHz</td><td>Voice clarity. Too little sounds dull, too much sounds pushy.</td></tr>
+      <tr><td>5</td><td>3 kHz</td><td>Presence: words and consonants. Too much sounds harsh.</td></tr>
+      <tr><td>6</td><td>4 kHz</td><td>Edge and attack. Too much is tiring to listen to.</td></tr>
+      <tr><td>7</td><td>6 kHz</td><td>S and T sounds, cymbals. Too much sounds hissy.</td></tr>
+      <tr><td>8</td><td>8 kHz</td><td>Air and sparkle. Too little sounds closed in.</td></tr>
+    </table>
+    <p class="muted" style="margin-top:12px">Click a point and use the arrow keys for small steps. Double-click a point to put it back to the hearing-test value.</p>
+    <div class="row" style="margin-top:12px"><button id="tuneReset">Reset fine tuning</button></div>
+  </section>
+
+  <section class="card hidden" id="check">
+    <h2>Check one pitch</h2>
+    <p>Re-measure a single pitch. To find out whether a result is your ear or the headphones, wear the headphones back to front and tick the box. The beep then goes to the same ear through the other ear cup.</p>
+    <div class="row">
+      <label>Ear <select id="chkEar"><option value="R">Right</option><option value="L">Left</option></select></label>
+      <label>Pitch <select id="chkFreq"></select></label>
+      <label><input type="checkbox" id="chkSwap"> Headphones back to front</label>
+      <button id="chkGo">Measure</button>
+    </div>
+    <p class="status" id="chkOut" style="margin-top:12px"></p>
+  </section>
+
+  <section class="card hidden browser-only" id="preview">
+    <h2>4. Hear the difference</h2>
+    <p>Play some music from a file and switch the EQ on and off.</p>
+    <div class="row">
+      <input type="file" id="file" accept="audio/*">
+      <button id="noise">Pink noise</button>
+      <button class="primary" id="toggle">EQ: on</button>
+      <button id="stop">Stop</button>
+    </div>
+  </section>
+
+  <section class="card hidden browser-only" id="export">
+    <h2>5. Use it on the Mac</h2>
+    <label style="margin-bottom:12px">Headphone name <input type="text" id="device" value="Px8"></label>
+    <div class="row"><button class="primary" id="download">Download EQ file</button><button id="copy">Copy</button></div>
+    <p class="muted" style="margin-top:12px">Click <b>Copy</b>, then run <code>~/code/headphone-tuner/tune-on.sh</code> in Terminal. It reads the EQ from the clipboard.</p>
+    <textarea id="yaml" readonly></textarea>
+  </section>
+</main>
+
+<script>
+const FREQS = [250, 500, 1000, 2000, 3000, 4000, 6000, 8000];
+// Approximate normal hearing threshold shape (ISO 226 threshold of hearing, dB SPL).
+// Used so that the natural dip in sensitivity at low and very high pitches is not "corrected".
+const REF = {125:22.1, 250:11.4, 500:4.4, 1000:2.4, 2000:-1.3, 3000:-5.4, 4000:-3.7, 6000:4.0, 8000:12.6, 10000:15.0, 12000:13.5};
+const ORDER = [1000, 2000, 3000, 4000, 6000, 8000, 500, 250];
+const START_DB = -45, FLOOR_DB = -110, CEIL_DB = -5, MAX_TRIALS = 14, REVERSALS = 4;
+const MAX_BOOST = 10, MAX_CUT = 0; // boost-only: never cut pitches an ear hears well
+const FINE_MAX = 6; // fine-tune sliders move each pitch up to 6 dB either way
+const SPEECH = [500, 1000, 2000, 3000];
+const $ = id => document.getElementById(id);
+// Inside the Ear Tuner menu bar app the page talks to the app instead of the browser's storage.
+const APP = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tuner);
+const PROFILE = window.__earTuner || null; // { device, rate, kind: 'headphones' | 'speakers', state }
+const post = msg => { if (APP) window.webkit.messageHandlers.tuner.postMessage(msg); };
+let adjust = { L: {}, R: {} };
+
+let ctx;
+function audio() { if (!ctx) ctx = new AudioContext(); if (ctx.state === 'suspended') ctx.resume(); return ctx; }
+// After the Mac sits idle, macOS can stop the page's audio output while the context still reports itself
+// usable, so beeps play into nothing. Before each test beep: rebuild the context after a long gap or if it is
+// not running, and wait for it to be running before scheduling the sound.
+let lastBeepAt = 0;
+async function readyAudio() {
+  const idle = Date.now() - lastBeepAt > 60000;
+  if (ctx && (idle || ctx.state !== 'running')) { try { await ctx.close(); } catch {} ctx = null; }
+  const a = audio();
+  if (a.state !== 'running') { try { await a.resume(); } catch {} }
+  if (idle) post({ type: 'mode', mode: 'test' }); // re-route straight to the device in case the output moved while away
+  // A fresh context can take a second to reach the speakers. Wait until its clock is really moving, plus a short
+  // margin for the speaker amp, so the beep is not scheduled into dead time.
+  if (idle) { const t = a.currentTime; await until(() => a.currentTime > t + 0.25, 4000); }
+  lastBeepAt = Date.now();
+  return a;
+}
+function until(cond, maxMs) {
+  return new Promise(res => {
+    const start = Date.now();
+    (function tick() { if (cond() || Date.now() - start > maxMs) res(); else setTimeout(tick, 20); })();
+  });
+}
+// Seconds between scheduling a sound and it leaving the speaker.
+function latency(a) { return (a.baseLatency || 0) + (a.outputLatency || 0); }
+
+// ---------- Test ----------
+let mode = 'full', swap = false, steps = [], stepIdx = 0, total = 0, done = 0, st, current = null, results = load();
+
+function load() {
+  if (APP) return PROFILE && PROFILE.state ? PROFILE.state.results || null : null;
+  try { return JSON.parse(localStorage.getItem('earTuner') || 'null'); } catch { return null; }
+}
+function save() {
+  if (APP) return saveToApp();
+  try { localStorage.setItem('earTuner', JSON.stringify(results)); } catch {}
+}
+// Sends the whole profile, plus the EQ file once the test is complete. Debounced so slider drags send one update.
+let saveTimer = null;
+function saveToApp() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const state = { results, strength: +$('strength').value, balance: +$('balance').value, adjust, mic, source };
+    const msg = { type: 'save', state };
+    if (results && isComplete()) { const { gains, pre } = computeGains(strength()); msg.yaml = yaml(gains, pre); }
+    post(msg);
+  }, 350);
+}
+
+function newStair(ear, freq) {
+  return { ear, out: swap ? (ear === 'L' ? 'R' : 'L') : ear, freq, level: START_DB, step: 15, dir: null, reversals: [], trials: 0, heardOnce: false };
+}
+
+function startTest() {
+  audio();
+  steps = [];
+  for (const ear of ['L', 'R']) for (const f of ORDER) steps.push([ear, f]);
+  // Continue an unfinished test: skip any pitch already measured.
+  if (!results || isComplete()) results = { L: {}, R: {}, falseAlarms: 0, catchTrials: 0, at: new Date().toISOString() };
+  steps = steps.filter(([e, f]) => results[e][f] == null);
+  stepIdx = 0; total = 2 * ORDER.length; done = total - steps.length; history = [];
+  post({ type: 'mode', mode: 'test' });
+  show('test'); hide('results'); hide('tune'); hide('check'); hide('preview'); hide('export');
+  nextStep();
+}
+
+function nextStep() {
+  if (stepIdx >= steps.length) return finish();
+  const [ear, f] = steps[stepIdx];
+  st = newStair(ear, f);
+  showWhere();
+  trial();
+}
+function showWhere() {
+  const ear = st.ear, f = st.freq;
+  $('where').textContent = `${ear === 'L' ? 'Left' : 'Right'} ear · ${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'} · ${done + stepIdx + 1} of ${total}`;
+  $('progress').style.width = ((done + stepIdx) / total * 100) + '%';
+}
+
+function trial() {
+  const isCatch = st.trials > 1 && Math.random() < 0.1;
+  current = { isCatch };
+  play();
+}
+
+let playToken = 0;
+async function play() {
+  const token = ++playToken;
+  setButtons(false);
+  $('prompt').textContent = 'Listen…';
+  const a = await readyAudio();
+  const delay = 0.3 + Math.random() * 0.7;
+  if (!current.isCatch) beep(st.out, st.freq, st.level, delay);
+  // The answer buttons come back only once the last pulse has actually played, measured on the audio clock.
+  const end = a.currentTime + delay + 0.86 + latency(a) + 0.15;
+  await until(() => a.currentTime >= end, 8000);
+  if (token !== playToken) return;
+  $('prompt').textContent = 'Did you hear it?'; setButtons(true);
+}
+
+function beep(ear, freq, db, delay) {
+  const a = audio(), t0 = a.currentTime + delay, amp = Math.pow(10, db / 20);
+  const osc = a.createOscillator(), g = a.createGain(), merge = a.createChannelMerger(2);
+  osc.frequency.value = freq;
+  g.gain.setValueAtTime(0, t0);
+  for (let i = 0; i < 3; i++) { // three 220 ms pulses with soft edges
+    const s = t0 + i * 0.32;
+    g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(amp, s + 0.02);
+    g.gain.setValueAtTime(amp, s + 0.2); g.gain.linearRampToValueAtTime(0, s + 0.22);
+  }
+  osc.connect(g); g.connect(merge, 0, ear === 'L' ? 0 : 1); merge.connect(a.destination);
+  osc.start(t0); osc.stop(t0 + 1.0);
+}
+
+// Every answer pushes a snapshot first, so Back can undo a mistaken answer, even one that finished a pitch.
+let history = [];
+function snapshot() { return JSON.parse(JSON.stringify({ st, stepIdx, results, current })); }
+function back() {
+  if (!history.length) return;
+  ({ st, stepIdx, results, current } = history.pop());
+  if (mode !== 'check') save();
+  showWhere(); play();
+}
+
+function answer(heard) {
+  setButtons(false);
+  history.push(snapshot());
+  if (current.isCatch) {
+    results.catchTrials++;
+    if (heard) { results.falseAlarms++; $('prompt').textContent = 'Nothing played that time.'; setTimeout(trial, 1100); }
+    else trial();
+    return;
+  }
+  st.trials++;
+  if (heard) st.heardOnce = true;
+  const dir = heard ? 'down' : 'up';
+  if (st.dir && dir !== st.dir) { st.reversals.push(st.level); st.step = Math.max(3, st.step / 2); }
+  st.dir = dir;
+  st.level += heard ? -st.step : st.step;
+  const hitFloor = st.level < FLOOR_DB, hitCeil = st.level > CEIL_DB;
+  st.level = Math.min(CEIL_DB, Math.max(FLOOR_DB, st.level));
+  if (st.reversals.length >= REVERSALS || st.trials >= MAX_TRIALS || (hitCeil && !heard && st.trials > 4) || (hitFloor && heard)) {
+    const last = st.reversals.slice(-3);
+    const thr = last.length ? last.reduce((s, x) => s + x, 0) / last.length : st.level;
+    const val = Math.round(thr * 10) / 10;
+    if (mode === 'check') return finishCheck(val);
+    results[st.ear][st.freq] = val;
+    save(); stepIdx++; setTimeout(nextStep, 500);
+  } else setTimeout(trial, 350);
+}
+
+function startCheck() {
+  audio(); mode = 'check'; swap = $('chkSwap').checked;
+  const ear = $('chkEar').value, f = +$('chkFreq').value;
+  steps = [[ear, f]]; stepIdx = 0; total = 1; done = 0; history = [];
+  post({ type: 'mode', mode: 'test' });
+  show('test'); $('chkOut').textContent = '';
+  $('test').scrollIntoView({ behavior: 'smooth' });
+  nextStep();
+}
+function finishCheck(val) {
+  const ear = st.ear, f = st.freq, before = results[ear][f];
+  hide('test'); mode = 'full';
+  post({ type: 'mode', mode: 'tune' });
+  const name = `${ear === 'L' ? 'Left' : 'Right'} ear at ${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'}`;
+  if (swap) {
+    $('chkOut').textContent = `${name}, headphones reversed: ${val.toFixed(0)} dB (test result was ${fmt(before)}).`;
+  } else {
+    results[ear][f] = val;
+    // A re-measured pitch counts as confirmed, so it is no longer flagged as a possible bad reading.
+    results.checked = results.checked || { L: {}, R: {} }; (results.checked[ear] = results.checked[ear] || {})[f] = true;
+    save(); renderResults();
+    $('chkOut').textContent = `${name}: ${val.toFixed(0)} dB (was ${fmt(before)}). Saved.`;
+  }
+  swap = false;
+  $('check').scrollIntoView({ behavior: 'smooth' });
+}
+
+function finish() {
+  $('progress').style.width = '100%';
+  hide('test'); renderResults();
+  if (APP) { saveToApp(); post({ type: 'mode', mode: 'tune' }); }
+}
+
+// ---------- EQ maths ----------
+// src picks the starting curve: 'hearing' (the hearing test) or 'mic' (the microphone measurement).
+function computeGains(strength, src = source) {
+  // Hearing loss per ear relative to the normal shape, anchored to the median of both ears,
+  // so the better-hearing ear and the better-hearing pitches sit at zero.
+  const rel = { L: {}, R: {} }, all = [];
+  for (const e of ['L', 'R']) for (const f of FREQS) if (results[e][f] != null) { rel[e][f] = results[e][f] - REF[f]; all.push(rel[e][f]); }
+  all.sort((a, b) => a - b);
+  const anchor = all.length ? all[Math.floor(all.length * 0.3)] : 0; // a little below median: favour the better side
+  // Shape, not volume: each ear's speech band (500 Hz-3 kHz) is levelled to zero, so the EQ only
+  // fixes which pitches are weak within an ear and never makes one ear louder overall.
+  // Left-right loudness is set by ear with the Balance slider instead.
+  const gains = { L: {}, R: {} }, auto = { L: {}, R: {} };
+  for (const e of ['L', 'R']) {
+    const band = SPEECH.filter(f => rel[e][f] != null).map(f => rel[e][f]);
+    const centre = band.length ? band.reduce((x, y) => x + y, 0) / band.length : anchor;
+    for (const f of FREQS) {
+      const g = rel[e][f] == null ? 0 : (rel[e][f] - centre) * strength;
+      auto[e][f] = Math.min(MAX_BOOST, Math.max(MAX_CUT, g));
+    }
+  }
+  const micAuto = src === 'mic' && mic ? autoMic(strength) : null;
+  for (const e of ['L', 'R']) {
+    for (const f of FREQS) {
+      if (micAuto) auto[e][f] = micAuto[e][f];
+      // Fine tuning is added on top and may cut as well as boost.
+      const total = auto[e][f] + (+(adjust[e][f] || 0));
+      gains[e][f] = Math.round(Math.min(MAX_BOOST + FINE_MAX, Math.max(-FINE_MAX, total)) * 10) / 10;
+    }
+  }
+  const peak = Math.max(0, ...FREQS.flatMap(f => [gains.L[f], gains.R[f]]));
+  const preamp = -Math.round((peak + 1) * 10) / 10, bal = +$('balance').value;
+  // Balance only ever turns the louder side down, so it can never cause clipping.
+  return { gains, auto, preamp, pre: { L: preamp + Math.min(0, -bal), R: preamp + Math.min(0, bal) } };
+}
+
+function qFor(i) {
+  const lo = i > 0 ? Math.log2(FREQS[i] / FREQS[i - 1]) : 1;
+  const hi = i < FREQS.length - 1 ? Math.log2(FREQS[i + 1] / FREQS[i]) : 1;
+  const n = Math.min(1.5, ((lo + hi) / 2) * 1.4); // bandwidth in octaves, a little wider than spacing for a smooth curve
+  const p = Math.pow(2, n);
+  return Math.round(Math.sqrt(p) / (p - 1) * 100) / 100;
+}
+
+// ---------- Results UI ----------
+function strength() { return $('strength').value / 100; }
+
+function renderResults() {
+  show('results'); show('tune'); show('check'); if (!APP || (PROFILE && PROFILE.kind === 'speakers')) show('micCard'); show('preview'); show('export');
+  const { gains, auto, preamp, pre } = computeGains(strength());
+  const bal = +$('balance').value;
+  $('balanceVal').textContent = bal === 0 ? 'centre' : `${Math.abs(bal)} dB ${bal > 0 ? 'right' : 'left'}`;
+  $('strengthVal').textContent = $('strength').value + '%';
+  lastEQ = { gains, auto }; drawGraph(); renderSpikes(); levelMatchSong();
+  let html = '<tr><th>Pitch</th><th class="L">Left hears at</th><th class="R">Right hears at</th><th class="L">Left EQ</th><th class="R">Right EQ</th></tr>';
+  for (const f of FREQS) html += `<tr><td>${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'}</td><td>${fmt(results.L[f])}</td><td>${fmt(results.R[f])}</td><td>${sign(gains.L[f])}</td><td>${sign(gains.R[f])}</td></tr>`;
+  html += `<tr><td>Overall level</td><td></td><td></td><td>${pre.L} dB</td><td>${pre.R} dB</td></tr>`;
+  $('table').innerHTML = html;
+  const fa = results.catchTrials ? `${results.falseAlarms} of ${results.catchTrials} silent rounds marked heard.` : '';
+  $('saved').textContent = `Saved result from ${new Date(results.at).toLocaleString()}. ${fa}`;
+  $('yaml').value = yaml(gains, pre);
+  updatePreviewFilters(gains, pre);
+  if (APP) saveToApp();
+}
+
+const fmt = v => v == null ? '-' : v.toFixed(0) + ' dB';
+const sign = v => (v > 0 ? '+' : '') + v.toFixed(1) + ' dB';
+
+// ---------- EQ graph (drag the points to fine tune) ----------
+// Draws the real response of the filters the app runs, on a log frequency scale, one curve per ear.
+// Each numbered point is one band; dragging it changes that band's fine-tune offset.
+const G = { W: 700, H: 320, l: 40, r: 14, t: 26, b: 24, fMin: 100, fMax: 16000, dbMin: -8, dbMax: 16, fs: 48000 };
+const EAR_COL = { L: '#5b8ff0', R: '#ee7a5f' };
+let lastEQ = null, editEar = 'B', drag = null, lastPress = { f: null, at: 0 };
+
+const gx = f => G.l + Math.log(f / G.fMin) / Math.log(G.fMax / G.fMin) * (G.W - G.l - G.r);
+const gy = db => G.t + (G.dbMax - Math.max(G.dbMin, Math.min(G.dbMax, db))) / (G.dbMax - G.dbMin) * (G.H - G.t - G.b);
+const dbAtY = y => G.dbMax - (y - G.t) / (G.H - G.t - G.b) * (G.dbMax - G.dbMin);
+const fLabel = f => f >= 1000 ? f / 1000 + 'k' : '' + f;
+const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1);
+
+/** Magnitude in dB at frequency f of one RBJ peaking biquad, the same filter CamillaDSP runs. */
+function peakDb(f, f0, q, gain) {
+  const A = Math.pow(10, gain / 40), w0 = 2 * Math.PI * f0 / G.fs, alpha = Math.sin(w0) / (2 * q), c = Math.cos(w0);
+  const b = [1 + alpha * A, -2 * c, 1 - alpha * A], a = [1 + alpha / A, -2 * c, 1 - alpha / A];
+  const w = 2 * Math.PI * f / G.fs;
+  const mag = k => Math.hypot(k[0] + k[1] * Math.cos(w) + k[2] * Math.cos(2 * w), k[1] * Math.sin(w) + k[2] * Math.sin(2 * w));
+  return 20 * Math.log10(mag(b) / mag(a));
+}
+function curveDb(gains, f) {
+  let s = 0;
+  FREQS.forEach((f0, i) => { if (Math.abs(gains[f0]) >= 0.1) s += peakDb(f, f0, qFor(i), gains[f0]); });
+  return s;
+}
+const editable = e => editEar === 'B' || editEar === e;
+const targets = () => editEar === 'B' ? ['L', 'R'] : [editEar];
+
+function drawGraph() {
+  if (!lastEQ) return;
+  const { gains, auto } = lastEQ, svg = $('eqGraph');
+  const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
+  let s = '';
+  // Grid: faint minor lines, labelled major lines, a brighter 0 dB line.
+  for (const f of [300, 400, 600, 700, 800, 900, 3000, 4000, 6000, 7000, 8000, 9000])
+    s += `<line x1="${gx(f)}" x2="${gx(f)}" y1="${G.t}" y2="${G.H - G.b}" stroke="#222429"/>`;
+  for (const f of [100, 200, 500, 1000, 2000, 5000, 10000]) {
+    s += `<line x1="${gx(f)}" x2="${gx(f)}" y1="${G.t}" y2="${G.H - G.b}" stroke="#2d3036"/>`;
+    s += `<text x="${gx(f)}" y="${G.H - 7}" text-anchor="middle" font-size="11" fill="#7d8188">${fLabel(f)}</text>`;
+  }
+  for (let db = G.dbMin; db <= G.dbMax; db += 4) {
+    s += `<line x1="${G.l}" x2="${G.W - G.r}" y1="${gy(db)}" y2="${gy(db)}" stroke="${db === 0 ? '#4a4e56' : '#2d3036'}" stroke-width="${db === 0 ? 1.5 : 1}"/>`;
+    s += `<text x="${G.l - 6}" y="${gy(db) + 4}" text-anchor="end" font-size="11" fill="#7d8188">${db > 0 ? '+' : ''}${db}</text>`;
+  }
+  // Band numbers along the top, like a studio EQ.
+  FREQS.forEach((f, i) => { s += `<text x="${gx(f)}" y="16" text-anchor="middle" font-size="11" font-weight="600" fill="#9aa0a8">${i + 1}</text>`; });
+  // Curves: the ear being edited is drawn last and brightest.
+  const order = editEar === 'L' ? ['R', 'L'] : ['L', 'R'];
+  for (const e of order) {
+    const pts = [];
+    for (let i = 0; i <= 240; i++) { const f = G.fMin * Math.pow(G.fMax / G.fMin, i / 240); pts.push([gx(f), gy(curveDb(gains[e], f))]); }
+    const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    const op = editable(e) ? 1 : 0.35;
+    s += `<path d="${line} L ${gx(G.fMax)} ${gy(0)} L ${gx(G.fMin)} ${gy(0)} Z" fill="${EAR_COL[e]}" opacity="${0.14 * op}"/>`;
+    s += `<path d="${line}" fill="none" stroke="${EAR_COL[e]}" stroke-width="2.5" opacity="${op}"/>`;
+  }
+  // Points: one per band per ear. Only the ears being edited take the mouse.
+  for (const e of order) FREQS.forEach((f, i) => {
+    const on = editable(e), key = `${e}${f}`;
+    s += `<g class="node" data-ear="${e}" data-f="${f}" data-key="${key}" ${on ? 'tabindex="0"' : 'style="pointer-events:none"'} opacity="${on ? 1 : 0.35}">`
+      + `<circle class="ring" cx="${gx(f)}" cy="${gy(gains[e][f])}" r="9" fill="#17181b" stroke="${EAR_COL[e]}" stroke-width="2"/>`
+      + `<text x="${gx(f)}" y="${gy(gains[e][f]) + 4}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" style="pointer-events:none">${i + 1}</text>`
+      + `<circle cx="${gx(f)}" cy="${gy(gains[e][f])}" r="16" fill="transparent"/></g>`;
+  });
+  // Possible bad readings get a Re-check tag above their point.
+  for (const sp of spikes()) {
+    const x = gx(sp.f), y = Math.max(G.t + 12, gy(gains[sp.e][sp.f]) - 26);
+    s += `<g class="spikeTag" data-ear="${sp.e}" data-f="${sp.f}" style="cursor:pointer">`
+      + `<rect x="${x - 34}" y="${y - 11}" width="68" height="20" rx="10" fill="#f0b340"/>`
+      + `<text x="${x}" y="${y + 3}" text-anchor="middle" font-size="11" font-weight="700" fill="#17181b">Re-check</text></g>`;
+  }
+  svg.innerHTML = s;
+  if (focused) { const n = svg.querySelector(`[data-key="${focused}"]`); if (n) n.focus(); }
+}
+
+function readout(f) {
+  if (!lastEQ) return;
+  const i = FREQS.indexOf(f), parts = [`Point ${i + 1} · ${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'}`];
+  for (const e of ['L', 'R']) {
+    const adj = +(adjust[e][f] || 0);
+    parts.push(`${e === 'L' ? 'Left' : 'Right'} ${sgn(lastEQ.gains[e][f])} dB (test ${sgn(lastEQ.auto[e][f])}, your change ${sgn(adj)})`);
+  }
+  $('eqReadout').textContent = parts.join('  ·  ');
+}
+
+// Sets each target ear's fine-tune offset at f, kept within ±FINE_MAX in 0.5 dB steps.
+function setAdjust(f, valueFor) {
+  for (const e of targets()) adjust[e][f] = Math.max(-FINE_MAX, Math.min(FINE_MAX, Math.round(valueFor(e) * 2) / 2));
+  renderResults(); readout(f);
+}
+
+function svgY(evt) {
+  const svg = $('eqGraph'), pt = svg.createSVGPoint();
+  pt.x = evt.clientX; pt.y = evt.clientY;
+  return pt.matrixTransform(svg.getScreenCTM().inverse()).y;
+}
+$('eqGraph').addEventListener('pointerdown', evt => {
+  const tag = evt.target.closest('.spikeTag');
+  if (tag) { evt.preventDefault(); recheck(tag.dataset.ear, +tag.dataset.f); return; }
+  const n = evt.target.closest('.node'); if (!n) return;
+  evt.preventDefault();
+  const f = +n.dataset.f;
+  // Double-click (two presses on one point within 350 ms) puts the point back to the hearing-test value.
+  // Handled here because a drag redraws the points, which stops the browser's own dblclick from firing.
+  const now = Date.now();
+  if (lastPress.f === f && now - lastPress.at < 350) { lastPress = { f: null, at: 0 }; drag = null; setAdjust(f, () => 0); return; }
+  lastPress = { f, at: now };
+  drag = { f, y0: svgY(evt), start: { L: +(adjust.L[f] || 0), R: +(adjust.R[f] || 0) } };
+  $('eqGraph').setPointerCapture(evt.pointerId);
+  n.focus(); readout(f);
+});
+$('eqGraph').addEventListener('pointermove', evt => {
+  if (drag) {
+    const d = dbAtY(svgY(evt)) - dbAtY(drag.y0);
+    if (Math.abs(d) >= 0.25) setAdjust(drag.f, e => drag.start[e] + d); // ignore tiny jitter so a click stays a click
+    return;
+  }
+  const n = evt.target.closest('.node'); if (n) readout(+n.dataset.f);
+});
+const endDrag = () => { drag = null; };
+$('eqGraph').addEventListener('pointerup', endDrag);
+$('eqGraph').addEventListener('pointercancel', endDrag);
+$('eqGraph').addEventListener('keydown', evt => {
+  const n = evt.target.closest('.node'); if (!n) return;
+  const step = { ArrowUp: 0.5, ArrowDown: -0.5 }[evt.key]; if (!step) return;
+  evt.preventDefault(); evt.stopPropagation();
+  const f = +n.dataset.f; setAdjust(f, e => +(adjust[e][f] || 0) + step);
+});
+$('earSeg').addEventListener('click', evt => {
+  const b = evt.target.closest('button'); if (!b) return;
+  editEar = b.dataset.ear;
+  $('earSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  drawGraph();
+});
+
+// ---------- Possible bad readings ----------
+// A reading much weaker than its neighbouring pitches (after allowing for the normal hearing shape) is more likely a
+// missed or misheard beep than real hearing. A point already re-measured counts as confirmed.
+const SPIKE_DB = 8;
+function spikes() {
+  if (!results) return [];
+  const out = [];
+  for (const e of ['L', 'R']) FREQS.forEach((f, i) => {
+    const rel = g => results[e][g] == null ? null : results[e][g] - REF[g];
+    const here = rel(f), nb = [FREQS[i - 1], FREQS[i + 1]].filter(g => g && rel(g) != null).map(rel);
+    if (here == null || !nb.length || (results.checked && results.checked[e] && results.checked[e][f])) return;
+    const dev = here - nb.reduce((a, b) => a + b, 0) / nb.length;
+    // Only weaker readings: a missed beep pushes a reading up, while a false "heard" is rare and caught by silent rounds.
+    if (dev >= SPIKE_DB * (nb.length === 1 ? 1.25 : 1)) out.push({ e, f, dev });
+  });
+  return out;
+}
+function recheck(e, f) {
+  $('chkEar').value = e; $('chkFreq').value = String(f); $('chkSwap').checked = false;
+  startCheck();
+}
+function renderSpikes() {
+  const list = spikes(), name = s => `${s.e === 'L' ? 'Left' : 'Right'} ${s.f >= 1000 ? s.f / 1000 + ' kHz' : s.f + ' Hz'}`;
+  $('spikes').innerHTML = list.map(s => `<div class="spike"><span><b class="${s.e}">${name(s)}</b> looks weaker than the pitches beside it. It may be a bad reading.</span> <button data-ear="${s.e}" data-f="${s.f}">Re-check</button></div>`).join('');
+  $('spikes').querySelectorAll('button').forEach(b => b.onclick = () => recheck(b.dataset.ear, +b.dataset.f));
+  return list;
+}
+
+// ---------- Export ----------
+function yaml(gains, pre) {
+  const dev = ($('device').value || 'Px8').replace(/"/g, '');
+  let out = `# Ear Tuner EQ, made ${new Date().toISOString().slice(0, 10)}, strength ${$('strength').value}%\n`;
+  const rate = (PROFILE && PROFILE.rate) || 44100;
+  // Rate adjust keeps BlackHole and the output device's clocks in step, so long sessions never click.
+  out += `devices:\n  samplerate: ${rate}\n  chunksize: 1024\n  enable_rate_adjust: true\n  capture:\n    type: CoreAudio\n    channels: 2\n    device: "BlackHole 2ch"\n  playback:\n    type: CoreAudio\n    channels: 2\n    device: "${dev}"\n`;
+  out += `filters:\n  preamp_L:\n    type: Gain\n    parameters:\n      gain: ${pre.L}\n  preamp_R:\n    type: Gain\n    parameters:\n      gain: ${pre.R}\n`;
+  const names = { L: ['preamp_L'], R: ['preamp_R'] };
+  for (const e of ['L', 'R']) FREQS.forEach((f, i) => {
+    if (Math.abs(gains[e][f]) < 0.1) return;
+    const n = `${e}_${f}`; names[e].push(n);
+    out += `  ${n}:\n    type: Biquad\n    parameters:\n      type: Peaking\n      freq: ${f}\n      q: ${qFor(i)}\n      gain: ${gains[e][f]}\n`;
+  });
+  out += `pipeline:\n  - type: Filter\n    channels: [0]\n    names: [${names.L.join(', ')}]\n  - type: Filter\n    channels: [1]\n    names: [${names.R.join(', ')}]\n`;
+  return out;
+}
+
+// ---------- Preview ----------
+let src = null, eqOn = true, chain = null;
+function buildChain() {
+  const a = audio();
+  const split = a.createChannelSplitter(2), merge = a.createChannelMerger(2);
+  const pre = [a.createGain(), a.createGain()];
+  const filters = [[], []];
+  for (let c = 0; c < 2; c++) {
+    let node = pre[c];
+    split.connect(pre[c], c);
+    FREQS.forEach((f, i) => { const b = a.createBiquadFilter(); b.type = 'peaking'; b.frequency.value = f; b.Q.value = qFor(i); node.connect(b); node = b; filters[c].push(b); });
+    node.connect(merge, 0, c);
+  }
+  const bypass = a.createGain(), wet = a.createGain(), input = a.createGain();
+  input.connect(split); merge.connect(wet); input.connect(bypass);
+  wet.connect(a.destination); bypass.connect(a.destination);
+  chain = { input, pre, filters, wet, bypass };
+  setEq(eqOn);
+}
+function updatePreviewFilters(gains, pre) {
+  if (!chain) return;
+  ['L', 'R'].forEach((e, c) => { chain.pre[c].gain.value = Math.pow(10, pre[e] / 20); FREQS.forEach((f, i) => chain.filters[c][i].gain.value = gains[e][f]); });
+}
+function setEq(on) {
+  eqOn = on; $('toggle').textContent = 'EQ: ' + (on ? 'on' : 'off');
+  if (!chain) return;
+  // Level-match: the "off" path gets the same overall reduction so louder does not sound better.
+  const { preamp } = computeGains(strength());
+  chain.wet.gain.value = on ? 1 : 0; chain.bypass.gain.value = on ? 0 : Math.pow(10, preamp / 20);
+}
+function startSource(node) {
+  stopSource(); if (!chain) buildChain();
+  const { gains, pre } = computeGains(strength()); updatePreviewFilters(gains, pre); setEq(eqOn);
+  src = node; src.connect(chain.input); src.start();
+}
+function stopSource() { if (src) { try { src.stop(); } catch {} src.disconnect(); src = null; } }
+function pinkNoise() {
+  const a = audio(), len = a.sampleRate * 4, buf = a.createBuffer(2, len, a.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1;
+      b0 = .99886 * b0 + w * .0555179; b1 = .99332 * b1 + w * .0750759; b2 = .969 * b2 + w * .153852; b3 = .8665 * b3 + w * .3104856; b4 = .55 * b4 + w * .5329522; b5 = -.7616 * b5 - w * .016898;
+      d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * .5362) * .03; b6 = w * .115926; } }
+  const s = a.createBufferSource(); s.buffer = buf; s.loop = true; return s;
+}
+
+// ---------- Microphone auto-tune ----------
+// Plays a tone at each third-octave pitch through one speaker at a time and listens with the Mac's built-in
+// microphone. The EQ then evens out the speakers: it boosts pitches they play quietly and cuts ones they
+// overdo. It measures the speakers, not your ears.
+const MIC_FREQS = [100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500];
+const MIC_TONE_DB = -18, MIC_MIN_SNR = 10, MIC_MAX = 4, MIC_LOW_BOOST = 3; // small speakers distort if bass is pushed hard
+let mic = null;          // { L: {f: dB}, R: {f: dB}, at, heard, total }
+let source = 'hearing';  // which tuning the EQ uses: 'hearing' or 'mic'
+
+/** Power of frequency f in a block of samples, by the Goertzel algorithm over a Hann window. */
+function goertzel(buf, f, rate) {
+  const n = buf.length, w = 2 * Math.PI * f / rate, c = 2 * Math.cos(w);
+  let s1 = 0, s2 = 0;
+  for (let i = 0; i < n; i++) {
+    const s = buf[i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1))) + c * s1 - s2;
+    s2 = s1; s1 = s;
+  }
+  return (s1 * s1 + s2 * s2 - c * s1 * s2) / (n * n);
+}
+const toDb = p => 10 * Math.log10(Math.max(p, 1e-20));
+
+function micStatus(t) { $('micStatus').textContent = t; }
+
+async function measureMic() {
+  $('micGo').disabled = true;
+  micStatus('Asking for the microphone…');
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  } catch (e) {
+    micStatus(`The microphone is not available (${e.name}). Allow Ear Tuner in System Settings, Privacy & Security, Microphone, then try again.`);
+    $('micGo').disabled = false; return;
+  }
+  stopSong();
+  post({ type: 'mode', mode: 'test' }); // straight to the speakers at the fixed test volume, EQ off
+  const a = await readyAudio();
+  const input = a.createMediaStreamSource(stream), an = a.createAnalyser(), sink = a.createGain();
+  an.fftSize = 8192; sink.gain.value = 0;
+  input.connect(an); an.connect(sink); sink.connect(a.destination); // WebKit only runs nodes that reach the output
+  const buf = new Float32Array(an.fftSize), rate = a.sampleRate, lat = latency(a) + 0.03;
+  const at = t => until(() => a.currentTime >= t, 3000);
+  try {
+    // Room noise at each pitch, so tones the microphone cannot hear clearly are left out.
+    await at(a.currentTime + 0.6);
+    const floor = {};
+    for (let k = 0; k < 4; k++) {
+      await at(a.currentTime + 0.2);
+      an.getFloatTimeDomainData(buf);
+      for (const f of MIC_FREQS) floor[f] = (floor[f] || 0) + goertzel(buf, f, rate) / 4;
+    }
+    // One tone, measured in the middle where it is steady.
+    const measure = async (ch, f) => {
+      const t0 = a.currentTime + 0.05;
+      tone(ch, f, MIC_TONE_DB, t0, 0.62);
+      await at(t0 + 0.42 + lat); an.getFloatTimeDomainData(buf); const p1 = goertzel(buf, f, rate);
+      await at(t0 + 0.58 + lat); an.getFloatTimeDomainData(buf); const p2 = goertzel(buf, f, rate);
+      return toDb((p1 + p2) / 2);
+    };
+    // Switching the sound from the EQ to the speakers takes a few seconds. Wait until the microphone clearly
+    // hears a 1 kHz tone twice in a row before measuring, or the first tones are lost.
+    micStatus('Waiting for the speakers…');
+    let clear = 0;
+    for (let k = 0; k < 20 && clear < 2; k++) clear = (await measure('L', 1000)) - toDb(floor[1000]) >= 25 ? clear + 1 : 0;
+    if (clear < 2) { micStatus('The microphone could not hear the speakers. Check the volume is up, then try again.'); return; }
+    // Left and right take turns at each pitch, so any hiccup hits both the same way.
+    const levels = { L: {}, R: {} }, total = 2 * MIC_FREQS.length;
+    let heard = 0, n = 0;
+    for (const f of MIC_FREQS) for (const ch of ['L', 'R']) {
+      micStatus(`Measuring ${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'} on the ${ch === 'L' ? 'left' : 'right'} speaker · ${++n} of ${total}`);
+      const level = await measure(ch, f);
+      if (level - toDb(floor[f]) >= MIC_MIN_SNR) { levels[ch][f] = Math.round(level * 10) / 10; heard++; }
+    }
+    // Measure again any reading that is missing or far from the pitches either side of it. A short gap in the
+    // sound reads as a deep dip, and another app's sound can push a reading up. A real dip measures the same again.
+    const odd = [];
+    for (const ch of ['L', 'R']) MIC_FREQS.forEach((f, i) => {
+      const v = levels[ch][f], nb = [MIC_FREQS[i - 1], MIC_FREQS[i + 1]].filter(g => g && levels[ch][g] != null).map(g => levels[ch][g]);
+      if (v == null || (nb.length && Math.abs(v - nb.reduce((x, y) => x + y, 0) / nb.length) > 12)) odd.push([ch, f]);
+    });
+    for (const [ch, f] of odd.slice(0, 12)) {
+      micStatus(`Checking ${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'} on the ${ch === 'L' ? 'left' : 'right'} speaker again`);
+      const level = await measure(ch, f);
+      if (level - toDb(floor[f]) >= MIC_MIN_SNR) { if (levels[ch][f] == null) heard++; levels[ch][f] = Math.round(level * 10) / 10; }
+    }
+    // Repeat the first pitch that matters: if it moved a lot, something changed during the run.
+    const again = await measure('L', 1000), drift = levels.L[1000] == null ? 99 : Math.abs(again - levels.L[1000]);
+    const trial = { L: levels.L, R: levels.R }, spread = micSpread(trial);
+    if (heard < total * 0.75) {
+      micStatus(`The microphone heard only ${heard} of ${total} tones. Check the volume is up and the room is quiet, then try again.`);
+    } else if (drift > 6 || spread > 20) {
+      micStatus('The readings were not steady enough to trust, so nothing changed. Keep the room quiet and try again.');
+    } else {
+      mic = { L: levels.L, R: levels.R, at: new Date().toISOString(), heard, total };
+      source = 'mic';
+      micStatus(`Done. The microphone heard ${heard} of ${total} tones clearly. You are now listening with the microphone tuning.`);
+    }
+  } finally {
+    stream.getTracks().forEach(t => t.stop());
+    input.disconnect(); an.disconnect(); sink.disconnect();
+    $('micGo').disabled = false;
+    post({ type: 'mode', mode: 'tune' });
+    renderResults(); syncListen();
+  }
+}
+
+/** One steady tone on one speaker, with soft edges so it does not click. */
+function tone(ear, freq, db, t0, dur) {
+  const a = audio(), amp = Math.pow(10, db / 20);
+  const osc = a.createOscillator(), g = a.createGain(), merge = a.createChannelMerger(2);
+  osc.frequency.value = freq;
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(amp, t0 + 0.03);
+  g.gain.setValueAtTime(amp, t0 + dur - 0.03); g.gain.linearRampToValueAtTime(0, t0 + dur);
+  osc.connect(g); g.connect(merge, 0, ear === 'L' ? 0 : 1); merge.connect(a.destination);
+  osc.start(t0); osc.stop(t0 + dur + 0.05);
+}
+
+/** Speaker level per EQ band: both speakers' third-octave readings within half an octave, averaged as power.
+ * Both speakers are combined because the microphone sits nearer one of them, which would otherwise read as
+ * one speaker being brighter. Left-right loudness is the Balance slider's job. */
+function micBands(m) {
+  const band = {};
+  for (const f of FREQS) {
+    const vals = MIC_FREQS.filter(x => x >= f / Math.SQRT2 && x <= f * Math.SQRT2)
+      .flatMap(x => ['L', 'R'].filter(e => m[e][x] != null).map(e => Math.pow(10, m[e][x] / 10)));
+    band[f] = vals.length ? 10 * Math.log10(vals.reduce((x, y) => x + y, 0) / vals.length) : null;
+  }
+  return band;
+}
+/** Largest gap between bands across 500 Hz to 4 kHz; real speakers stay well inside 20 dB there. */
+function micSpread(m) {
+  const b = micBands(m), v = [500, 1000, 2000, 3000, 4000].map(f => b[f]).filter(x => x != null);
+  return v.length < 3 ? 99 : Math.max(...v) - Math.min(...v);
+}
+/** EQ from the microphone: each band moves the speakers towards their average across the speech range,
+ * the same for both ears, within ±4 dB (+3 dB below 400 Hz, where small speakers distort). */
+function autoMic(strength) {
+  const band = micBands(mic), auto = { L: {}, R: {} };
+  const sp = SPEECH.concat([4000]).filter(f => band[f] != null).map(f => band[f]);
+  const ref = sp.length ? sp.reduce((x, y) => x + y, 0) / sp.length : 0;
+  for (const f of FREQS) {
+    const g = band[f] == null ? 0 : (ref - band[f]) * strength;
+    auto.L[f] = auto.R[f] = Math.min(f < 400 ? MIC_LOW_BOOST : MIC_MAX, Math.max(-MIC_MAX, g));
+  }
+  return auto;
+}
+
+// ---------- Compare: Off, hearing test, microphone ----------
+function listenChoice() { return !tuningOn ? 'off' : source; }
+function syncListen() {
+  const c = listenChoice();
+  $('listenSeg').querySelectorAll('button').forEach(b => {
+    b.classList.toggle('on', b.dataset.v === c);
+    if (b.dataset.v === 'mic') b.disabled = !mic;
+  });
+  $('micResult').textContent = mic ? `Measured ${new Date(mic.at).toLocaleString()}. The microphone heard ${mic.heard} of ${mic.total} tones clearly.` : '';
+  $('micGo').textContent = mic ? 'Measure again' : 'Measure with the microphone';
+  levelMatchSong();
+}
+$('listenSeg').addEventListener('click', evt => {
+  const b = evt.target.closest('button'); if (!b || b.disabled) return;
+  const v = b.dataset.v;
+  if (v === 'off') { if (APP) post({ type: 'eq', on: false }); else setEq(false); showTuning(false); }
+  else {
+    source = v;
+    if (APP) { if (!tuningOn) post({ type: 'eq', on: true }); } else setEq(true);
+    showTuning(true); renderResults();
+  }
+  syncListen();
+});
+
+// ---------- Test song ----------
+// A 35-second loop built in the page, so it needs no file and has no copyright. Each part covers a range:
+// kick and bass 40-250 Hz, pads 200 Hz-2 kHz, a sung "ah" 300 Hz-3 kHz, plucks and bells 1-5 kHz,
+// snare 1-5 kHz, hi-hats and shaker 7-16 kHz.
+let songBuf = null, songSrc = null, songGain = null;
+async function makeSong() {
+  const rate = 44100, bpm = 110, beat = 60 / bpm, bars = 16, len = bars * 4 * beat;
+  const a = new OfflineAudioContext(2, Math.ceil(rate * (len + 0.5)), rate);
+  const master = a.createGain(), comp = a.createDynamicsCompressor();
+  // Mastered music is dense: squeeze the peaks so the song can sit as loud as normal music at the same volume.
+  comp.threshold.value = -24; comp.knee.value = 6; comp.ratio.value = 6; comp.attack.value = 0.005; comp.release.value = 0.15;
+  master.gain.value = 0.8; master.connect(comp); comp.connect(a.destination);
+  const noise = a.createBuffer(1, rate * 2, rate); { const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const pan = (node, p) => { const s = a.createStereoPanner(); s.pan.value = p; node.connect(s); s.connect(master); return s; };
+  const env = (g, t, peak, attack, decay) => { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay); };
+  const noiseHit = (t, type, freq, q, peak, decay, p = 0) => {
+    const s = a.createBufferSource(); s.buffer = noise; const f = a.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = a.createGain(); env(g, t, peak, 0.002, decay); s.connect(f); f.connect(g); pan(g, p); s.start(t, Math.random()); s.stop(t + decay + 0.05);
+  };
+  const osc = (t, type, freq, peak, attack, decay, p = 0, filt) => {
+    const o = a.createOscillator(); o.type = type; o.frequency.value = freq; const g = a.createGain(); env(g, t, peak, attack, decay);
+    let n = o; if (filt) { const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filt; o.connect(f); n = f; }
+    n.connect(g); pan(g, p); o.start(t); o.stop(t + attack + decay + 0.05); return o;
+  };
+  const chords = [[220, 261.63, 329.63], [174.61, 220, 261.63], [261.63, 329.63, 392], [196, 246.94, 293.66]]; // Am F C G
+  const roots = [55, 43.65, 65.41, 49];
+  // Sung line for the second half: [bar, beat, beats, Hz]
+  const melody = [[8,0,1.5,440],[8,1.5,0.5,392],[8,2,2,329.63],[9,0,1,349.23],[9,1,1,329.63],[9,2,2,293.66],
+                  [10,0,1.5,329.63],[10,1.5,0.5,392],[10,2,2,523.25],[11,0,2,493.88],[11,2,2,392],
+                  [12,0,1.5,440],[12,1.5,0.5,523.25],[12,2,2,587.33],[13,0,2,523.25],[13,2,2,440],
+                  [14,0,1,392],[14,1,1,440],[14,2,2,523.25],[15,0,3,493.88]];
+  for (let bar = 0; bar < bars; bar++) {
+    const t = bar * 4 * beat, ch = chords[bar % 4], second = bar >= 8;
+    // Pad: two detuned saws per note, soft and wide.
+    ch.forEach((f, i) => { for (const d of [-4, 4]) { const o = osc(t, 'sawtooth', f, 0.035, 0.4, 4 * beat, i === 0 ? -0.4 : i === 2 ? 0.4 : 0, 1800); o.detune.value = d; } });
+    for (let b = 0; b < 4; b++) {
+      const tb = t + b * beat;
+      // Kick on 1 and 3 (and the "and" of 3 in the second half): a falling sine.
+      if (b % 2 === 0 || (second && b === 2)) {
+        const kt = second && b === 2 ? tb + beat / 2 : tb;
+        const o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(140, kt); o.frequency.exponentialRampToValueAtTime(42, kt + 0.12);
+        env(g, kt, 0.9, 0.003, 0.45); o.connect(g); g.connect(master); o.start(kt); o.stop(kt + 0.5);
+        if (second && b === 2) { const o2 = a.createOscillator(), g2 = a.createGain(); o2.frequency.setValueAtTime(140, tb); o2.frequency.exponentialRampToValueAtTime(42, tb + 0.12); env(g2, tb, 0.9, 0.003, 0.45); o2.connect(g2); g2.connect(master); o2.start(tb); o2.stop(tb + 0.5); }
+      }
+      // Snare on 2 and 4: a tone for the body, noise for the crack.
+      if (b % 2 === 1) { osc(tb, 'triangle', 190, 0.3, 0.002, 0.12); noiseHit(tb, 'bandpass', 2600, 0.6, 0.55, 0.2, 0.05); }
+      for (let e = 0; e < 2; e++) {
+        const te = tb + e * beat / 2;
+        // Bass on every eighth, jumping an octave on the off-beats.
+        osc(te, 'sawtooth', roots[bar % 4] * (e ? 2 : 1), 0.32, 0.005, beat * 0.45, 0, 500);
+        // Hi-hats on eighths, open on the last off-beat.
+        noiseHit(te, 'highpass', 8000, 0.7, e ? 0.16 : 0.1, b === 3 && e ? 0.3 : 0.05, 0.3);
+        // Pluck arpeggio, an octave up.
+        osc(te, 'triangle', ch[(b * 2 + e) % 3] * 2, 0.07, 0.003, 0.25, -0.3);
+      }
+      // Shaker on sixteenths in the second half, the very top of the range.
+      if (second) for (let s = 0; s < 4; s++) noiseHit(tb + s * beat / 4, 'highpass', 11000, 0.7, s % 2 ? 0.06 : 0.035, 0.04, -0.35);
+    }
+    // A bell on each bar for the upper middle.
+    osc(t, 'sine', ch[2] * 8, 0.04, 0.002, 1.2, 0.35);
+    osc(t, 'sine', ch[2] * 8 * 2.76, 0.015, 0.002, 0.6, 0.35);
+  }
+  // Sung "ah": a buzzy tone with vibrato through three vowel resonances, plus a little breath.
+  for (const [bar, b0, n, f] of melody) {
+    const t = (bar * 4 + b0) * beat, d = n * beat;
+    const o = a.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
+    const vib = a.createOscillator(), vg = a.createGain(); vib.frequency.value = 5.5; vg.gain.value = f * 0.012; vib.connect(vg); vg.connect(o.frequency);
+    const g = a.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5, t + 0.06); g.gain.setValueAtTime(0.5, t + d - 0.08); g.gain.linearRampToValueAtTime(0, t + d);
+    for (const [ff, q, lvl] of [[800, 6, 1], [1150, 8, 0.6], [2900, 10, 0.35], [3500, 12, 0.15]]) {
+      const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = ff; bp.Q.value = q; const lg = a.createGain(); lg.gain.value = lvl;
+      o.connect(bp); bp.connect(lg); lg.connect(g);
+    }
+    pan(g, 0); o.start(t); vib.start(t); o.stop(t + d + 0.05); vib.stop(t + d + 0.05);
+    noiseHit(t, 'bandpass', 3200, 1.5, 0.05, d * 0.8, 0);
+  }
+  const out = await a.startRendering();
+  // Normalise to a peak of -1 dB, and cut it to whole bars so it loops cleanly.
+  let peak = 0; for (let c = 0; c < 2; c++) for (const v of out.getChannelData(c)) peak = Math.max(peak, Math.abs(v));
+  const k = 0.89 / (peak || 1), frames = Math.round(len * rate), ctx2 = audio();
+  const loop = ctx2.createBuffer(2, frames, rate);
+  for (let c = 0; c < 2; c++) { const src = out.getChannelData(c), dst = loop.getChannelData(c); for (let i = 0; i < frames; i++) dst[i] = src[i] * k; }
+  return loop;
+}
+// Matches loudness across Off, hearing test and microphone, so the louder option never wins by being louder.
+function levelMatchSong() {
+  if (!songGain || !results) return;
+  const p = v => v === 'off' ? 0 : computeGains(strength(), v).preamp;
+  const opts = ['off', 'hearing'].concat(mic ? ['mic'] : []), target = Math.min(...opts.map(p));
+  songGain.gain.setTargetAtTime(Math.pow(10, (target - p(listenChoice())) / 20), audio().currentTime, 0.02);
+}
+async function playSong() {
+  if (songSrc) return stopSong();
+  $('songBtn').textContent = 'Preparing…'; $('songBtn').disabled = true;
+  try {
+    const a = audio(); if (a.state !== 'running') await a.resume();
+    if (!songBuf) songBuf = await makeSong();
+    const s = a.createBufferSource(); s.buffer = songBuf; s.loop = true;
+    if (APP) { songGain = a.createGain(); s.connect(songGain); songGain.connect(a.destination); levelMatchSong(); s.start(); songSrc = s; }
+    else { startSource(s); songSrc = s; } // the browser page runs its own EQ copy, which already level-matches
+  } finally { $('songBtn').disabled = false; $('songBtn').textContent = songSrc ? 'Stop test song' : 'Play test song'; }
+}
+function stopSong() {
+  if (!songSrc) return;
+  if (APP) { try { songSrc.stop(); } catch {} songSrc.disconnect(); } else stopSource();
+  songSrc = null; songGain = null; $('songBtn').textContent = 'Play test song';
+}
+$('songBtn').onclick = playSong;
+$('micGo').onclick = measureMic;
+
+// ---------- Wiring ----------
+function show(id) { $(id).classList.remove('hidden'); } function hide(id) { $(id).classList.add('hidden'); }
+function setButtons(on) { for (const id of ['yes', 'no', 'replay']) $(id).disabled = !on; $('back').disabled = !on || !history.length; }
+$('start').onclick = () => {
+  // In the app, a tuned device opens on its EQ; the first click on Redo brings the test instructions back up.
+  if ($('setup').classList.contains('compact')) {
+    $('setup').classList.remove('compact');
+    $('setup').parentNode.insertBefore($('setup'), $('results'));
+    $('start').textContent = 'Start the test';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  // Only "Continue (n of 16 done)" resumes; every other label, "Start again" included, starts from scratch.
+  if (!$('start').textContent.startsWith('Continue')) results = null;
+  $('start').textContent = 'Start again'; startTest();
+};
+$('reset').onclick = () => { try { localStorage.removeItem('earTuner'); } catch {} results = null; location.reload(); };
+$('yes').onclick = () => answer(true); $('no').onclick = () => answer(false);
+$('replay').onclick = play;
+$('back').onclick = back;
+// A loud 1 kHz beep in the current ear, outside the staircase: tells "the sound is off" apart from "too quiet to hear".
+$('soundcheck').onclick = async () => { await readyAudio(); beep(st ? st.out : 'L', 1000, -20, 0.1); };
+document.addEventListener('keydown', e => {
+  if ($('yes').disabled) return;
+  if (e.key === 'y' || e.key === ' ') { e.preventDefault(); answer(true); }
+  else if (e.key === 'n') answer(false); else if (e.key === 'r') play(); else if (e.key === 'b' || e.key === 'Backspace') back();
+});
+$('strength').oninput = renderResults;
+$('balance').oninput = renderResults;
+$('chkFreq').innerHTML = ORDER.slice().sort((a, b) => a - b).map(f => `<option value="${f}"${f === 6000 ? ' selected' : ''}>${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'}</option>`).join('');
+$('chkGo').onclick = startCheck;
+$('device').oninput = renderResults;
+$('toggle').onclick = () => setEq(!eqOn);
+$('stop').onclick = stopSource;
+$('noise').onclick = () => startSource(pinkNoise());
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const buf = await audio().decodeAudioData(await f.arrayBuffer());
+  const s = audio().createBufferSource(); s.buffer = buf; s.loop = true; startSource(s);
+};
+$('download').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([$('yaml').value], { type: 'text/yaml' }));
+  a.download = 'headphone-eq.yml'; a.click();
+};
+$('copy').onclick = () => navigator.clipboard.writeText($('yaml').value).then(() => { $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy', 1500); });
+function countDone() { return results ? ORDER.filter(f => results.L[f] != null).length + ORDER.filter(f => results.R[f] != null).length : 0; }
+function isComplete() { return countDone() === 2 * ORDER.length; }
+$('tuneReset').onclick = () => { adjust = { L: {}, R: {} }; renderResults(); };
+let tuningOn = true;
+function showTuning(on) { tuningOn = on; if ($('micGo')) syncListen(); }
+window.earTunerState = s => showTuning(!!s.enabled); // the app calls this when tuning is switched anywhere
+if (APP && PROFILE) {
+  document.body.classList.add('app');
+  const st = PROFILE.state || {};
+  if (st.strength != null) $('strength').value = st.strength;
+  if (st.balance != null) $('balance').value = st.balance;
+  if (st.adjust) adjust = { L: st.adjust.L || {}, R: st.adjust.R || {} };
+  if (st.mic) mic = st.mic;
+  if (st.source === 'mic' && st.mic) source = 'mic';
+  $('device').value = PROFILE.device;
+  $('title').textContent = `Ear Tuner · ${PROFILE.device}`;
+  showTuning(PROFILE.enabled !== false);
+  if (PROFILE.kind === 'speakers') {
+    $('prepWhere').textContent = 'Sit somewhere quiet, centred in front of the laptop, about an arm\'s length away. Keep your head still during the test.';
+    $('prepVolume').textContent = 'The volume has been set to half for the test. Do not change it until the test is done.';
+  } else {
+    $('prepVolume').textContent = 'Set the headphones\' own EQ to flat. The volume has been set to half for the test. Do not change it until the test is done.';
+  }
+}
+if (results && isComplete()) {
+  $('start').textContent = 'Redo the hearing test';
+  if (APP) { $('setup').classList.add('compact'); $('setup').parentNode.appendChild($('setup')); $('eqTitle').textContent = 'Your EQ'; }
+  renderResults();
+}
+else if (countDone() > 0) { $('start').textContent = `Continue (${countDone()} of ${2 * ORDER.length} done)`; $('saved').textContent = 'Your earlier answers are saved. Keep the same volume as before.'; }
+syncListen();
+</script>
+</body>
+</html>
