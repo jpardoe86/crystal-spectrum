@@ -465,31 +465,23 @@ final class DeviceRow: NSView {
     let status: String
     let onSelect: () -> Void
     let onSettings: () -> Void
-    private let gear = NSButton()
+    /// The settings icon's click area. It is drawn in draw() like the device icon: an NSButton subview in a menu row
+    /// was not shown reliably.
+    private let gearRect = NSRect(x: 280 - 40, y: 6, width: 30, height: 28)
 
     init(device: OutputDevice, selected: Bool, status: String, onSelect: @escaping () -> Void, onSettings: @escaping () -> Void) {
         self.device = device; self.selected = selected; self.status = status
         self.onSelect = onSelect; self.onSettings = onSettings
         super.init(frame: NSRect(x: 0, y: 0, width: 280, height: 40))
-        gear.image = NSImage(systemSymbolName: "slider.horizontal.3", accessibilityDescription: "Set up \(device.name)")
-        gear.bezelStyle = .regularSquare
-        gear.isBordered = false
-        gear.imagePosition = .imageOnly
-        gear.toolTip = Store.hasEQ(device.uid) ? "Fine tune" : "Set up"
-        gear.target = self; gear.action = #selector(settingsClicked)
-        gear.frame = NSRect(x: 280 - 38, y: 8, width: 24, height: 24)
-        addSubview(gear)
+        addToolTip(gearRect, owner: Store.hasEQ(device.uid) ? "Fine tune" as NSString : "Set up" as NSString, userData: nil)
+        setAccessibilityLabel(device.name)
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    @objc private func settingsClicked() {
-        enclosingMenuItem?.menu?.cancelTracking()
-        onSettings()
-    }
-
     override func mouseUp(with event: NSEvent) {
+        let onGear = gearRect.insetBy(dx: -4, dy: -4).contains(convert(event.locationInWindow, from: nil))
         enclosingMenuItem?.menu?.cancelTracking()
-        onSelect()
+        onGear ? onSettings() : onSelect()
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -500,7 +492,11 @@ final class DeviceRow: NSView {
         }
         let ink: NSColor = lit ? .white : .labelColor
         let faint: NSColor = lit ? NSColor.white.withAlphaComponent(0.8) : .secondaryLabelColor
-        gear.contentTintColor = lit ? .white : .secondaryLabelColor
+        if let g = NSImage(systemSymbolName: "slider.horizontal.3", accessibilityDescription: "Settings")?
+            .withSymbolConfiguration(.init(pointSize: 14, weight: .regular).applying(.init(paletteColors: [faint]))) {
+            let sz = g.size
+            g.draw(in: NSRect(x: gearRect.midX - sz.width / 2, y: gearRect.midY - sz.height / 2, width: sz.width, height: sz.height))
+        }
         if selected {
             ("✓" as NSString).draw(at: NSPoint(x: 12, y: 12), withAttributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: ink])
         }
