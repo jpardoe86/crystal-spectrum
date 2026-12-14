@@ -567,8 +567,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
         web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
         self.web = web
 
-        let w = NSWindow(contentRect: web.frame, styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+        web.setValue(false, forKey: "drawsBackground") // no white flash before the dark page paints
+        let w = NSWindow(contentRect: web.frame, styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
         w.title = "Crystal Spectrum · \(d.name)"
+        // The page runs under a see-through title bar, in the same deep navy as the app icon.
+        w.titlebarAppearsTransparent = true
+        w.titleVisibility = .hidden
+        w.appearance = NSAppearance(named: .darkAqua)
+        w.backgroundColor = NSColor(srgbRed: 0.04, green: 0.055, blue: 0.17, alpha: 1)
         w.contentView = web
         w.isReleasedWhenClosed = false
         w.delegate = self
@@ -617,6 +623,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
             }
         case "eq":
             setEnabled((body["on"] as? Bool) ?? true)
+        case "micSettings":
+            // macOS asks for the microphone only once; after a no, the switch lives in System Settings.
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
         default: break
         }
         updateIcon()

@@ -5,54 +5,102 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Crystal Spectrum</title>
 <style>
-  :root { --bg:#f6f5f2; --card:#fff; --ink:#1d1d1f; --muted:#6e6e73; --line:#e3e1dc; --accent:#2f6fde; --left:#2f6fde; --right:#d9573b; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#141416; --card:#1e1e21; --ink:#f2f2f2; --muted:#9a9aa0; --line:#2e2e33; --accent:#5b8ff0; --left:#5b8ff0; --right:#ee7a5f; } }
+  /* Crystal Spectrum: deep navy night, rainbow crystal light. One dark theme, like the app icon. */
+  :root {
+    color-scheme: dark;
+    --bg:#05071a; --bg2:#0a0e2c; --card:rgba(255,255,255,.045); --card-hi:rgba(255,255,255,.08);
+    --ink:#f1f3ff; --muted:#a3a9d4; --line:rgba(160,175,255,.16);
+    --accent:#7c6cff; --left:#38d9ff; --right:#ff5cc8; --warn:#ffc46b;
+    --spectrum:linear-gradient(90deg,#22d3ee,#4f7dff 30%,#8b5cf6 55%,#e64fd0 78%,#ff8a5c);
+    --ring:conic-gradient(from 200deg,#22d3ee,#4f7dff,#8b5cf6,#e64fd0,#ff6b8a,#ffb347,#7ee06a,#22d3ee);
+  }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; }
-  main { max-width:760px; margin:0 auto; padding:32px 16px 64px; }
-  h1 { font-size:28px; margin:0 0 4px; } h2 { font-size:19px; margin:0 0 12px; }
-  p { margin:0 0 12px; } .muted { color:var(--muted); } .small { font-size:12px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; margin:16px 0; }
-  button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:10px; padding:10px 18px; cursor:pointer; }
-  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
-  button:disabled { opacity:.4; cursor:default; }
+  html { background:var(--bg); }
+  body { margin:0; min-height:100vh; color:var(--ink); font:16px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    background:
+      radial-gradient(900px 520px at 85% -10%, rgba(139,92,246,.28), transparent 60%),
+      radial-gradient(700px 480px at -10% 20%, rgba(34,211,238,.16), transparent 60%),
+      radial-gradient(800px 600px at 50% 110%, rgba(230,79,208,.14), transparent 60%),
+      linear-gradient(180deg, var(--bg2), var(--bg) 60%);
+    background-attachment:fixed; -webkit-font-smoothing:antialiased; }
+  body.app main { padding-top:40px; } /* room for the window buttons over the page */
+  main { max-width:780px; margin:0 auto; padding:28px 16px 72px; }
+  h1 { font-size:34px; line-height:1.1; letter-spacing:-.02em; margin:0 0 6px; font-weight:800; }
+  h2 { font-size:20px; letter-spacing:-.01em; margin:0 0 14px; font-weight:700; }
+  p { margin:0 0 12px; } .muted { color:var(--muted); } .small { font-size:12.5px; }
+  a { color:var(--left); }
+  b { color:#fff; }
+
+  /* Hero: the living crystal ring and the name */
+  .hero { display:flex; align-items:center; gap:22px; margin:4px 0 22px; }
+  .hero canvas { width:132px; height:132px; flex:none; filter:drop-shadow(0 0 22px rgba(124,108,255,.35)); }
+  .hero h1 { background:linear-gradient(92deg,#fff 0%,#dfe6ff 40%,#b9a8ff 70%,#ff9ee5 100%); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .hero .tag { font-size:17px; color:#d6dbff; margin:0 0 4px; font-weight:600; }
+  .hero .sub { color:var(--muted); margin:0; }
+  @media (max-width:560px) { .hero { flex-direction:column; text-align:center; } }
+
+  /* Glass cards with a faint spectrum edge */
+  .card { position:relative; background:linear-gradient(180deg,var(--card-hi),var(--card)); border:1px solid var(--line);
+    border-radius:20px; padding:24px; margin:18px 0; backdrop-filter:blur(18px) saturate(140%); -webkit-backdrop-filter:blur(18px) saturate(140%);
+    box-shadow:0 20px 60px -30px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.06); }
+  .card::before { content:""; position:absolute; left:24px; right:24px; top:0; height:1px; background:var(--spectrum); opacity:.55; border-radius:1px; }
+
+  button { font:inherit; font-weight:600; border:1px solid var(--line); background:rgba(255,255,255,.06); color:var(--ink);
+    border-radius:12px; padding:10px 18px; cursor:pointer; transition:transform .12s, box-shadow .2s, background .2s, border-color .2s; }
+  button:hover:not(:disabled) { background:rgba(255,255,255,.11); border-color:rgba(180,190,255,.32); }
+  button:active:not(:disabled) { transform:scale(.97); }
+  button.primary { border:0; color:#fff; background:linear-gradient(100deg,#2bb8f0,#6a5cff 45%,#c64fe0 85%);
+    box-shadow:0 8px 28px -8px rgba(124,108,255,.75), inset 0 1px 0 rgba(255,255,255,.25); text-shadow:0 1px 1px rgba(0,0,0,.25); }
+  button.primary:hover:not(:disabled) { background:linear-gradient(100deg,#3cc6fb,#7a6dff 45%,#d55ef0 85%); box-shadow:0 10px 34px -8px rgba(160,108,255,.9), inset 0 1px 0 rgba(255,255,255,.3); }
+  button:disabled { opacity:.35; cursor:default; box-shadow:none; }
+  button:focus-visible { outline:2px solid var(--left); outline-offset:2px; }
   .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
-  .big { font-size:20px; padding:18px 28px; min-width:180px; }
-  .status { font-size:22px; font-weight:600; min-height:34px; }
-  .bar { height:6px; background:var(--line); border-radius:3px; overflow:hidden; margin:12px 0; }
-  .bar > div { height:100%; background:var(--accent); width:0; transition:width .3s; }
-  label { display:flex; gap:8px; align-items:center; }
-  input[type=text] { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); }
-  input[type=range] { width:220px; }
+  .big { font-size:19px; padding:16px 28px; min-width:180px; border-radius:16px; }
+  .status { font-size:24px; font-weight:700; min-height:36px; letter-spacing:-.01em; }
+  .bar { height:8px; background:rgba(255,255,255,.07); border-radius:4px; overflow:hidden; margin:14px 0; }
+  .bar > div { height:100%; background:var(--spectrum); width:0; transition:width .4s; box-shadow:0 0 14px rgba(139,92,246,.7); }
+  label { display:flex; gap:10px; align-items:center; }
+  input[type=text], select { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:rgba(0,0,0,.25); color:var(--ink); }
+  input[type=range] { width:240px; accent-color:#8b5cf6; }
+  input[type=checkbox] { accent-color:#8b5cf6; }
   table { border-collapse:collapse; width:100%; font-size:14px; font-variant-numeric:tabular-nums; }
-  th, td { padding:4px 6px; text-align:right; border-bottom:1px solid var(--line); } th:first-child, td:first-child { text-align:left; }
+  th, td { padding:7px 8px; text-align:right; border-bottom:1px solid var(--line); } th:first-child, td:first-child { text-align:left; }
+  th { color:var(--muted); font-weight:600; font-size:12.5px; text-transform:uppercase; letter-spacing:.04em; }
   svg { width:100%; height:auto; display:block; }
-  textarea { width:100%; height:160px; font:12px ui-monospace, Menlo, monospace; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:8px; }
+  textarea { width:100%; height:160px; font:12px ui-monospace, Menlo, monospace; background:rgba(0,0,0,.3); color:var(--ink); border:1px solid var(--line); border-radius:10px; padding:8px; }
   .hidden { display:none; }
   .L { color:var(--left); } .R { color:var(--right); }
   #setup.compact h2, #setup.compact p:not(#saved) { display:none; }
   .app-only { display:none; } body.app .app-only { display:flex; } body.app .browser-only { display:none; }
-  /* EQ graph, styled like a studio EQ: dark panel in both themes so the curves read clearly */
-  .eqpanel { background:#17181b; border-radius:10px; padding:6px; touch-action:none; user-select:none; }
+  /* EQ graph: a dark studio panel lit by the two ears' colours */
+  .eqpanel { background:radial-gradient(120% 90% at 50% 0%, #121640, #070920); border:1px solid rgba(140,150,255,.18); border-radius:16px; padding:8px; touch-action:none; user-select:none; box-shadow:inset 0 0 40px rgba(0,0,0,.6); }
   #eqGraph .node { cursor:ns-resize; }
-  #eqGraph .node:focus { outline:none; } #eqGraph .node:focus circle.ring { stroke:#fff; stroke-width:2; }
-  .seg { display:inline-flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
-  .seg button { border:0; border-radius:0; padding:7px 14px; }
-  .seg button + button { border-left:1px solid var(--line); }
-  .seg button.on { background:var(--accent); color:#fff; }
-  .seg button:disabled { opacity:.4; }
-  .listen { border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:0 0 12px; }
-  .spike { display:flex; gap:12px; align-items:center; justify-content:space-between; background:rgba(240,179,64,.14); border:1px solid rgba(240,179,64,.5); border-radius:10px; padding:8px 12px; margin:8px 0; font-size:14px; }
+  #eqGraph .node:focus { outline:none; } #eqGraph .node:focus circle.ring { stroke:#fff; stroke-width:2.5; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:rgba(0,0,0,.25); padding:3px; gap:3px; }
+  .seg button { border:0; border-radius:9px; padding:7px 14px; background:transparent; }
+  .seg button.on { background:linear-gradient(100deg,#2bb8f0,#6a5cff 50%,#c64fe0); color:#fff; box-shadow:0 4px 16px -6px rgba(124,108,255,.9); }
+  .seg button:disabled { opacity:.35; }
+  .listen { border:1px solid var(--line); background:rgba(0,0,0,.18); border-radius:16px; padding:14px 16px; margin:0 0 14px; }
+  .spike { display:flex; gap:12px; align-items:center; justify-content:space-between; background:rgba(255,196,107,.1); border:1px solid rgba(255,196,107,.45); border-radius:12px; padding:9px 12px; margin:8px 0; font-size:14px; }
   .spike button { padding:6px 14px; white-space:nowrap; }
+  .notice { border:1px solid rgba(255,196,107,.45); background:rgba(255,196,107,.08); border-radius:14px; padding:14px 16px; margin-top:12px; }
+  .notice p { margin:0 0 10px; }
   #eqReadout { min-height:24px; font-variant-numeric:tabular-nums; }
-  ol.guide { padding-left:22px; margin:0 0 12px; } ol.guide li { margin-bottom:10px; }
+  ol.guide { padding-left:22px; margin:0 0 14px; } ol.guide li { margin-bottom:10px; } ol.guide li::marker { color:#b9a8ff; font-weight:700; }
   #pitchGuide td, #pitchGuide th { text-align:left; }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
 </style>
 </head>
 <body>
 <main>
-  <h1 id="title">Crystal Spectrum</h1>
-  <p class="muted">A short hearing test for each ear, then a matching EQ for your Mac.</p>
+  <header class="hero">
+    <canvas id="crystal" width="264" height="264" aria-hidden="true"></canvas>
+    <div>
+      <h1 id="title">Crystal Spectrum</h1>
+      <p class="tag">Crystal clarity for your ears</p>
+      <p class="sub" id="heroSub">A short hearing test for each ear, then a matching EQ for your Mac.</p>
+    </div>
+  </header>
 
   <section class="card" id="setup">
     <h2>1. Before you start</h2>
@@ -113,6 +161,11 @@
     <p>Crystal Spectrum plays a short tone at 22 pitches through each speaker and listens with your Mac's built-in microphone. It then builds an EQ that evens out the speakers. It takes about 40 seconds.</p>
     <p class="muted">This measures the speakers, not your hearing, so the two tunings can sound different. Keep the room quiet, sit back, and leave the laptop open as you normally use it. The volume is set to half while it measures.</p>
     <div class="row"><button class="primary" id="micGo">Measure with the microphone</button></div>
+    <div class="notice hidden" id="micDenied">
+      <p><b>Crystal Spectrum needs the microphone for this.</b> The auto-tune listens to your speakers for about 40 seconds, then stops. Nothing is recorded or sent anywhere. Your hearing-test tuning works without it.</p>
+      <p class="muted small" id="micDeniedHow">If no box appeared, macOS remembers an earlier no. Open Microphone settings, switch on Crystal Spectrum, then ask again.</p>
+      <div class="row"><button class="primary" id="micAgain">Ask again</button><button class="app-only" id="micSettings">Open Microphone settings</button></div>
+    </div>
     <p class="status small" id="micStatus" style="margin-top:12px;font-size:15px"></p>
     <p class="muted small" id="micResult"></p>
   </section>
@@ -451,7 +504,7 @@ const sign = v => (v > 0 ? '+' : '') + v.toFixed(1) + ' dB';
 // Draws the real response of the filters the app runs, on a log frequency scale, one curve per ear.
 // Each numbered point is one band; dragging it changes that band's fine-tune offset.
 const G = { W: 700, H: 320, l: 40, r: 14, t: 26, b: 24, fMin: 100, fMax: 16000, dbMin: -8, dbMax: 16, fs: 48000 };
-const EAR_COL = { L: '#5b8ff0', R: '#ee7a5f' };
+const EAR_COL = { L: '#38d9ff', R: '#ff5cc8' };
 let lastEQ = null, editEar = 'B', drag = null, lastPress = { f: null, at: 0 };
 
 const gx = f => G.l + Math.log(f / G.fMin) / Math.log(G.fMax / G.fMin) * (G.W - G.l - G.r);
@@ -480,20 +533,21 @@ function drawGraph() {
   if (!lastEQ) return;
   const { gains, auto } = lastEQ, svg = $('eqGraph');
   const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
-  let s = '';
+  let s = '<defs><filter id="glow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
+    + ['L', 'R'].map(e => `<linearGradient id="fill${e}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${EAR_COL[e]}" stop-opacity=".35"/><stop offset="1" stop-color="${EAR_COL[e]}" stop-opacity="0"/></linearGradient>`).join('') + '</defs>';
   // Grid: faint minor lines, labelled major lines, a brighter 0 dB line.
   for (const f of [300, 400, 600, 700, 800, 900, 3000, 4000, 6000, 7000, 8000, 9000])
-    s += `<line x1="${gx(f)}" x2="${gx(f)}" y1="${G.t}" y2="${G.H - G.b}" stroke="#222429"/>`;
+    s += `<line x1="${gx(f)}" x2="${gx(f)}" y1="${G.t}" y2="${G.H - G.b}" stroke="rgba(140,150,255,.07)"/>`;
   for (const f of [100, 200, 500, 1000, 2000, 5000, 10000]) {
-    s += `<line x1="${gx(f)}" x2="${gx(f)}" y1="${G.t}" y2="${G.H - G.b}" stroke="#2d3036"/>`;
-    s += `<text x="${gx(f)}" y="${G.H - 7}" text-anchor="middle" font-size="11" fill="#7d8188">${fLabel(f)}</text>`;
+    s += `<line x1="${gx(f)}" x2="${gx(f)}" y1="${G.t}" y2="${G.H - G.b}" stroke="rgba(140,150,255,.13)"/>`;
+    s += `<text x="${gx(f)}" y="${G.H - 7}" text-anchor="middle" font-size="11" fill="#8790c4">${fLabel(f)}</text>`;
   }
   for (let db = G.dbMin; db <= G.dbMax; db += 4) {
-    s += `<line x1="${G.l}" x2="${G.W - G.r}" y1="${gy(db)}" y2="${gy(db)}" stroke="${db === 0 ? '#4a4e56' : '#2d3036'}" stroke-width="${db === 0 ? 1.5 : 1}"/>`;
-    s += `<text x="${G.l - 6}" y="${gy(db) + 4}" text-anchor="end" font-size="11" fill="#7d8188">${db > 0 ? '+' : ''}${db}</text>`;
+    s += `<line x1="${G.l}" x2="${G.W - G.r}" y1="${gy(db)}" y2="${gy(db)}" stroke="${db === 0 ? 'rgba(190,200,255,.4)' : 'rgba(140,150,255,.13)'}" stroke-width="${db === 0 ? 1.5 : 1}"/>`;
+    s += `<text x="${G.l - 6}" y="${gy(db) + 4}" text-anchor="end" font-size="11" fill="#8790c4">${db > 0 ? '+' : ''}${db}</text>`;
   }
   // Band numbers along the top, like a studio EQ.
-  FREQS.forEach((f, i) => { s += `<text x="${gx(f)}" y="16" text-anchor="middle" font-size="11" font-weight="600" fill="#9aa0a8">${i + 1}</text>`; });
+  FREQS.forEach((f, i) => { s += `<text x="${gx(f)}" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="#b9a8ff">${i + 1}</text>`; });
   // Curves: the ear being edited is drawn last and brightest.
   const order = editEar === 'L' ? ['R', 'L'] : ['L', 'R'];
   for (const e of order) {
@@ -501,14 +555,14 @@ function drawGraph() {
     for (let i = 0; i <= 240; i++) { const f = G.fMin * Math.pow(G.fMax / G.fMin, i / 240); pts.push([gx(f), gy(curveDb(gains[e], f))]); }
     const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
     const op = editable(e) ? 1 : 0.35;
-    s += `<path d="${line} L ${gx(G.fMax)} ${gy(0)} L ${gx(G.fMin)} ${gy(0)} Z" fill="${EAR_COL[e]}" opacity="${0.14 * op}"/>`;
-    s += `<path d="${line}" fill="none" stroke="${EAR_COL[e]}" stroke-width="2.5" opacity="${op}"/>`;
+    s += `<path d="${line} L ${gx(G.fMax)} ${gy(0)} L ${gx(G.fMin)} ${gy(0)} Z" fill="url(#fill${e})" opacity="${op}"/>`;
+    s += `<path d="${line}" fill="none" stroke="${EAR_COL[e]}" stroke-width="2.5" opacity="${op}" filter="url(#glow)"/>`;
   }
   // Points: one per band per ear. Only the ears being edited take the mouse.
   for (const e of order) FREQS.forEach((f, i) => {
     const on = editable(e), key = `${e}${f}`;
     s += `<g class="node" data-ear="${e}" data-f="${f}" data-key="${key}" ${on ? 'tabindex="0"' : 'style="pointer-events:none"'} opacity="${on ? 1 : 0.35}">`
-      + `<circle class="ring" cx="${gx(f)}" cy="${gy(gains[e][f])}" r="9" fill="#17181b" stroke="${EAR_COL[e]}" stroke-width="2"/>`
+      + `<circle class="ring" cx="${gx(f)}" cy="${gy(gains[e][f])}" r="9" fill="#0b0e2a" stroke="${EAR_COL[e]}" stroke-width="2"/>`
       + `<text x="${gx(f)}" y="${gy(gains[e][f]) + 4}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" style="pointer-events:none">${i + 1}</text>`
       + `<circle cx="${gx(f)}" cy="${gy(gains[e][f])}" r="16" fill="transparent"/></g>`;
   });
@@ -516,8 +570,8 @@ function drawGraph() {
   for (const sp of spikes()) {
     const x = gx(sp.f), y = Math.max(G.t + 12, gy(gains[sp.e][sp.f]) - 26);
     s += `<g class="spikeTag" data-ear="${sp.e}" data-f="${sp.f}" style="cursor:pointer">`
-      + `<rect x="${x - 34}" y="${y - 11}" width="68" height="20" rx="10" fill="#f0b340"/>`
-      + `<text x="${x}" y="${y + 3}" text-anchor="middle" font-size="11" font-weight="700" fill="#17181b">Re-check</text></g>`;
+      + `<rect x="${x - 34}" y="${y - 11}" width="68" height="20" rx="10" fill="#ffc46b"/>`
+      + `<text x="${x}" y="${y + 3}" text-anchor="middle" font-size="11" font-weight="700" fill="#1a1030">Re-check</text></g>`;
   }
   svg.innerHTML = s;
   if (focused) { const n = svg.querySelector(`[data-key="${focused}"]`); if (n) n.focus(); }
@@ -699,12 +753,15 @@ function micStatus(t) { $('micStatus').textContent = t; }
 
 async function measureMic() {
   $('micGo').disabled = true;
-  micStatus('Asking for the microphone…');
+  hide('micDenied');
+  micStatus('Asking to use the microphone. Choose Allow in the box that appears.');
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   } catch (e) {
-    micStatus(`The microphone is not available (${e.name}). Allow Crystal Spectrum in System Settings, Privacy & Security, Microphone, then try again.`);
+    // A refusal (now or earlier) shows how to allow it; anything else means there is no working microphone.
+    if (e.name === 'NotAllowedError' || e.name === 'SecurityError') { micStatus(''); show('micDenied'); }
+    else micStatus(`The microphone is not available (${e.name}). Check that your Mac has a working microphone, then try again.`);
     $('micGo').disabled = false; return;
   }
   stopSong();
@@ -941,8 +998,8 @@ async function playSong() {
     const a = audio(); if (a.state !== 'running') await a.resume();
     if (!songBuf) songBuf = await makeSong();
     const s = a.createBufferSource(); s.buffer = songBuf; s.loop = true;
-    if (APP) { songGain = a.createGain(); s.connect(songGain); songGain.connect(a.destination); levelMatchSong(); s.start(); songSrc = s; }
-    else { startSource(s); songSrc = s; } // the browser page runs its own EQ copy, which already level-matches
+    if (APP) { songGain = a.createGain(); s.connect(songGain); songGain.connect(a.destination); songGain.connect(songAnalyser()); levelMatchSong(); s.start(); songSrc = s; }
+    else { startSource(s); s.connect(songAnalyser()); songSrc = s; } // the browser page runs its own EQ copy, which already level-matches
   } finally { $('songBtn').disabled = false; $('songBtn').textContent = songSrc ? 'Stop test song' : 'Play test song'; }
 }
 function stopSong() {
@@ -951,7 +1008,57 @@ function stopSong() {
   songSrc = null; songGain = null; $('songBtn').textContent = 'Play test song';
 }
 $('songBtn').onclick = playSong;
+// ---------- Crystal ring (header) ----------
+// The app icon brought to life: one crystal shard per frequency band, coloured round the rainbow.
+// At rest the shards breathe gently; while the test song plays they follow its real spectrum.
+let ringAnalyser = null;
+function songAnalyser() {
+  const a = audio();
+  if (!ringAnalyser) { ringAnalyser = a.createAnalyser(); ringAnalyser.fftSize = 2048; ringAnalyser.smoothingTimeConstant = 0.82; }
+  return ringAnalyser;
+}
+(function crystalRing() {
+  const cv = $('crystal'), g = cv.getContext('2d'), N = 30, S = cv.width, C = S / 2;
+  const rest = Array.from({ length: N }, (_, i) => 0.35 + 0.55 * Math.abs(Math.sin(i * 2.3) * Math.cos(i * 0.7 + 1)));
+  const level = rest.slice(), bins = new Uint8Array(1024);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function frame(t) {
+    const live = ringAnalyser && songSrc;
+    if (live) ringAnalyser.getByteFrequencyData(bins);
+    for (let i = 0; i < N; i++) {
+      let target = rest[i] * (still ? 1 : 0.86 + 0.14 * Math.sin(t / 900 + i * 0.9));
+      if (live) { // log-spaced bands from about 60 Hz to 14 kHz
+        const lo = Math.floor(3 * Math.pow(300, i / N)), hi = Math.max(lo + 1, Math.floor(3 * Math.pow(300, (i + 1) / N)));
+        let m = 0; for (let k = lo; k < hi && k < bins.length; k++) m = Math.max(m, bins[k]);
+        target = 0.2 + 0.8 * Math.pow(m / 255, 1.6);
+      }
+      level[i] += (target - level[i]) * 0.18;
+    }
+    g.clearRect(0, 0, S, S);
+    const inner = S * 0.2, outer = S * 0.48;
+    for (let i = 0; i < N; i++) {
+      const a = -Math.PI / 2 + 2 * Math.PI * i / N, hue = (190 + 360 * i / N) % 360;
+      const tip = inner + (outer - inner) * (0.25 + 0.75 * level[i]), w = S * 0.034, sh = tip - S * 0.07;
+      const dx = Math.cos(a), dy = Math.sin(a), px = -dy, py = dx;
+      const P = (r, o) => [C + dx * r + px * o, C + dy * r + py * o];
+      const grad = g.createLinearGradient(...P(inner, 0), ...P(tip, 0));
+      grad.addColorStop(0, `hsla(${hue},95%,62%,.95)`); grad.addColorStop(1, `hsla(${hue},100%,82%,.95)`);
+      // Light face and dark face, so each shard reads as a faceted crystal.
+      g.fillStyle = grad; g.beginPath(); g.moveTo(...P(inner, 0)); g.lineTo(...P(inner, -w * .8)); g.lineTo(...P(sh, -w)); g.lineTo(...P(tip, 0)); g.closePath(); g.fill();
+      g.fillStyle = `hsla(${hue},90%,42%,.95)`; g.beginPath(); g.moveTo(...P(inner, 0)); g.lineTo(...P(inner, w * .8)); g.lineTo(...P(sh, w)); g.lineTo(...P(tip, 0)); g.closePath(); g.fill();
+    }
+    // The crystal ring the shards grow from.
+    const ring = g.createConicGradient ? g.createConicGradient(-Math.PI / 2, C, C) : null;
+    if (ring) { for (let i = 0; i <= 6; i++) ring.addColorStop(i / 6, `hsl(${(190 + 60 * i) % 360},95%,70%)`); }
+    g.lineWidth = S * 0.025; g.strokeStyle = ring || '#b9a8ff'; g.beginPath(); g.arc(C, C, inner, 0, 2 * Math.PI); g.stroke();
+    if (!still || live) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+
 $('micGo').onclick = measureMic;
+$('micAgain').onclick = measureMic;
+$('micSettings').onclick = () => post({ type: 'micSettings' });
 
 // ---------- Wiring ----------
 function show(id) { $(id).classList.remove('hidden'); } function hide(id) { $(id).classList.add('hidden'); }
@@ -1014,7 +1121,7 @@ if (APP && PROFILE) {
   if (st.mic) mic = st.mic;
   if (st.source === 'mic' && st.mic) source = 'mic';
   $('device').value = PROFILE.device;
-  $('title').textContent = `Crystal Spectrum · ${PROFILE.device}`;
+  $('heroSub').innerHTML = 'Tuning <b></b>. A short hearing test for each ear, then a matching EQ.'; $('heroSub').querySelector('b').textContent = PROFILE.device;
   showTuning(PROFILE.enabled !== false);
   if (PROFILE.kind === 'speakers') {
     $('prepWhere').textContent = 'Sit somewhere quiet, centred in front of the laptop, about an arm\'s length away. Keep your head still during the test.';
