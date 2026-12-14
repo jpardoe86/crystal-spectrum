@@ -779,6 +779,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
 
         let config = WKWebViewConfiguration()
         config.mediaTypesRequiringUserActionForPlayback = []
+        // Lets the page read its own bundled files (the pre-rendered test song) with XMLHttpRequest.
+        config.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
         config.userContentController.add(self, name: "tuner")
         config.userContentController.addUserScript(WKUserScript(source: "window.__crystalSpectrum = \(json);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 820, height: 780), configuration: config)

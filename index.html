@@ -184,7 +184,7 @@
     <div class="toolbar">
       <div class="tb-top">
         <div class="tb-group"><span class="tb-label">Listen with</span>
-          <div class="seg" id="listenSeg"><button data-v="off">Off</button><button data-v="hearing" class="on">Hearing test</button><button data-v="mic" hidden>Microphone</button></div>
+          <div class="seg" id="listenSeg"><button data-v="off">Off</button><button data-v="hearing" class="on">Optimized</button><button data-v="mic" hidden>Microphone</button></div>
         </div>
         <div class="tb-group"><span class="tb-label">Style</span>
           <div class="seg" id="styleSeg"><button data-s="accurate" class="on">Accurate</button><button data-s="bass">Deep bass</button><button data-s="sparkle">Sparkle</button><button data-s="both">Bass + sparkle</button></div>
@@ -264,7 +264,7 @@
     <p>You hear short beeps in one ear at a time. They get quieter each time you hear one, until you can't. If you hear nothing, press <b>Nothing</b> and the next one is louder. Some rounds play nothing, so answer honestly.</p>
     <p><b>Play again</b> repeats the same beep. <b>Sound check</b> plays one loud beep to prove the sound works, and does not count. <b>Back</b> undoes your last answer.</p>
     <h3>2. Choose a tuning</h3>
-    <p>Press <b>Play test song</b>, or play music you know well. Switch between <b>Off</b>, <b>Hearing test</b> and <b>Microphone</b>, and keep the one that sounds best. All three play at the same loudness, so the louder one does not win just for being louder.</p>
+    <p>Press <b>Play test song</b>, or play music you know well. Switch between <b>Off</b>, <b>Optimized</b> and <b>Microphone</b>, and keep the one that sounds best. All three play at the same loudness, so the louder one does not win just for being louder.</p>
     <p>Raise <b>Strength</b> until voices sound clear. If anything sounds sharp, thin or tiring, lower it.</p>
     <p><b>Style</b> adds a taste on top of the tuning for your ears. <b>Accurate</b> adds nothing. <b>Deep bass</b> lifts the low end, <b>Sparkle</b> lifts the very top, and <b>Bass + sparkle</b> does a little of both.</p>
     <h3>3. Speakers: the microphone auto-tune</h3>
@@ -273,7 +273,7 @@
     <p>Switch to <b>Advanced</b> at the top to drag the numbered points, change one ear only, set Balance, type exact values and re-check a single pitch.</p>
     <ol class="guide">
       <li><b>Play something.</b> Press <b>Play test song</b>, or play a song you know well with a clear voice and some bass, at your normal volume. Keep the same music for the whole session.</li>
-      <li><b>Start from the tuning you chose.</b> Switch between <b>Off</b>, <b>Hearing test</b> and <b>Microphone</b> a few times and keep the one that sounds best. Fine tuning goes on top of whichever you choose.</li>
+      <li><b>Start from the tuning you chose.</b> Switch between <b>Off</b>, <b>Optimized</b> and <b>Microphone</b> a few times and keep the one that sounds best. Fine tuning goes on top of whichever you choose.</li>
       <li><b>Set Strength.</b> Raise it until voices sound clear. If anything starts to sound sharp, thin or tiring, lower it.</li>
       <li><b>Set Balance.</b> Move it until a voice sung in the centre sounds in the middle of your head.</li>
       <li><b>Find what bothers you.</b> With <b>Both ears</b> selected, drag one point up as far as it goes and listen to what jumps out. The table below says what each point controls. Then move it back down to where it sounds right. Try each point in turn.</li>
@@ -1069,7 +1069,7 @@ function syncListen() {
   $('micGo').textContent = mic ? 'Measure again' : 'Measure with the microphone';
   levelMatchSong();
   drawGraph();
-  $('eqReadout').textContent = c === 'off' ? `Off: no EQ. Pick ${mic ? 'Hearing test or Microphone' : 'Hearing test'} to see your curve.`
+  $('eqReadout').textContent = c === 'off' ? `Off: no EQ. Pick ${mic ? 'Optimized or Microphone' : 'Optimized'} to see your curve.`
     : view === 'advanced' ? 'Drag a numbered point up or down to fine tune that pitch.' : 'Your tuning. Switch to Advanced to shape each pitch yourself.';
 }
 $('listenSeg').addEventListener('click', evt => {
@@ -1430,12 +1430,41 @@ function levelMatchSong() {
   const opts = ['off', 'hearing'].concat(mic ? ['mic'] : []), target = Math.min(...opts.map(p));
   songGain.gain.setTargetAtTime(Math.pow(10, (target - p(listenChoice())) / 20), audio().currentTime, 0.02);
 }
+// The song ships pre-rendered by bin/render-song.mjs, so it plays at once instead of taking seconds of
+// synthesis on the first press. song/song.json carries a hash of the song code; if the code has changed since
+// the files were rendered, the page renders the song itself, so a stale file never plays.
+function songHash() {
+  const s = makeSong.toString() + JSON.stringify(SING); let x = 2166136261;
+  for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0; }
+  return x.toString(16);
+}
+const getBytes = url => new Promise((ok, fail) => {
+  const r = new XMLHttpRequest(); r.open('GET', url); r.responseType = 'arraybuffer';
+  r.onload = () => r.response && r.response.byteLength ? ok(r.response) : fail(new Error(`${url}: empty`));
+  r.onerror = () => fail(new Error(`${url}: could not load`)); r.send();
+});
+async function loadSong() {
+  try {
+    const meta = JSON.parse(new TextDecoder().decode(await getBytes('song/song.json')));
+    if (meta.hash !== songHash()) throw new Error(`song files are for song code ${meta.hash}, the page has ${songHash()}`);
+    // Decoding at the song's own rate keeps the loop exactly N samples long, so it repeats without a seam.
+    const dec = new OfflineAudioContext(2, 1, meta.rate);
+    const [intro, loop] = await Promise.all(['song/intro.flac', 'song/loop.flac'].map(async u => dec.decodeAudioData(await getBytes(u))));
+    if (loop.length !== meta.loopSamples) throw new Error(`loop decoded to ${loop.length} samples, expected ${meta.loopSamples}`);
+    return { intro, loop, introSecs: meta.introSamples / meta.rate };
+  } catch (e) {
+    console.warn('Test song: composing it now, while the window opens, because the pre-rendered files did not load.', e.message);
+    return makeSong();
+  }
+}
+let songReady = null;
+const prepareSong = () => songReady || (songReady = loadSong().then(b => (songBuf = b)));
 async function playSong() {
   if (songSrc) return stopSong();
   $('songBtn').textContent = 'Preparing…'; $('songBtn').disabled = true;
   try {
     const a = audio(); if (a.state !== 'running') await a.resume();
-    if (!songBuf) songBuf = await makeSong();
+    if (!songBuf) await prepareSong();
     const intro = a.createBufferSource(), loop = a.createBufferSource(), mix = a.createGain();
     intro.buffer = songBuf.intro; loop.buffer = songBuf.loop; loop.loop = true; intro.connect(mix); loop.connect(mix);
     const t0 = a.currentTime + 0.05;
@@ -1450,6 +1479,7 @@ function stopSong() {
   songSrc = null; songGain = null; $('songBtn').textContent = 'Play test song';
 }
 $('songBtn').onclick = playSong;
+prepareSong();
 // ---------- Crystal ring (header) ----------
 // The app icon brought to life: one crystal shard per frequency band, coloured round the rainbow.
 // At rest the shards breathe gently; while the test song plays they follow its real spectrum.

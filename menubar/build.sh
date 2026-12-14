@@ -14,6 +14,8 @@ lipo -create "$BUILD/CrystalSpectrum-arm64" "$BUILD/CrystalSpectrum-x86_64" -out
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BUILD/CrystalSpectrum" "$APP/Contents/MacOS/CrystalSpectrum"
 cp "$ROOT/index.html" "$APP/Contents/Resources/index.html"
+mkdir -p "$APP/Contents/Resources/song"
+cp "$ROOT"/song/intro.flac "$ROOT"/song/loop.flac "$ROOT"/song/song.json "$APP/Contents/Resources/song/"
 cp "$HERE/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 cp "$HERE/Info.plist" "$APP/Contents/Info.plist"
 codesign --force --deep --sign - "$APP"
