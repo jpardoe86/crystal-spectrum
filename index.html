@@ -111,7 +111,9 @@
   dialog#howto .head h2 { margin:0; }
   dialog#howto .body { padding:8px 24px 24px; }
   dialog#howto h3 { font-size:16px; margin:20px 0 8px; color:#d6dbff; }
-  td input[type=number] { width:64px; font:inherit; font-size:13px; padding:3px 6px; border:1px solid var(--line); border-radius:8px; background:rgba(0,0,0,.3); color:var(--ink); text-align:right; }
+  #table input[type=range] { width:120px; vertical-align:middle; }
+  #table .v { display:inline-block; min-width:44px; text-align:right; font-variant-numeric:tabular-nums; }
+  #graphReset:disabled { opacity:.35; cursor:default; }
   @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
 </style>
 </head>
@@ -167,7 +169,7 @@
     <div class="row" style="margin:10px 0 4px; justify-content:space-between">
       <div class="row"><span class="muted adv-only">Edit</span>
         <div class="seg adv-only" id="earSeg"><button data-ear="B" class="on">Both ears</button><button data-ear="L">Left</button><button data-ear="R">Right</button></div>
-        <button class="ghost hidden" id="graphReset" title="Put every point back to the hearing-test curve">↺ Reset fine tuning</button>
+        <button class="ghost adv-only" id="graphReset" disabled title="Put every point back to the hearing-test curve">↺ Reset fine tuning</button>
       </div>
       <span class="muted small"><span class="L">● Left</span> &nbsp; <span class="R">● Right</span> &nbsp; Above the middle line is a boost.</span>
     </div>
@@ -181,7 +183,7 @@
     </div>
     <p class="muted small adv-only">Move Balance until a centred voice sounds in the middle of your head.</p>
     <h3 class="adv-only" style="margin:18px 0 6px;font-size:15px">Every pitch</h3>
-    <p class="muted small adv-only" style="margin:0 0 6px">Type an exact change for each ear, in steps of 0.5 dB, up to 6 dB either way.</p>
+    <p class="muted small adv-only" style="margin:0 0 6px">Slide to change each ear on its own, in steps of 0.5 dB, up to 6 dB either way. Arrow keys move one step.</p>
     <table id="table" class="adv-only"></table>
   </section>
 
@@ -536,15 +538,7 @@ function renderResults(now) {
   $('balanceVal').textContent = bal === 0 ? 'centre' : `${Math.abs(bal)} dB ${bal > 0 ? 'right' : 'left'}`;
   $('strengthVal').textContent = $('strength').value + '%';
   lastEQ = { gains, auto }; drawGraph(); renderSpikes(); levelMatchSong();
-  // Rebuilt only when nobody is typing in it, so a half-typed value is never thrown away.
-  if (forceTable || !$('table').contains(document.activeElement)) {
-    forceTable = false;
-    const cell = (e, f) => `<input type="number" step="0.5" min="${-FINE_MAX}" max="${FINE_MAX}" data-ear="${e}" data-f="${f}" value="${+(adjust[e][f] || 0)}" aria-label="${e === 'L' ? 'Left' : 'Right'} change at ${f} Hz">`;
-    let html = '<tr><th>Point</th><th>Pitch</th><th class="L">Left change</th><th class="R">Right change</th><th class="L">Left EQ</th><th class="R">Right EQ</th></tr>';
-    FREQS.forEach((f, i) => { html += `<tr><td>${i + 1}</td><td>${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'}</td><td>${cell('L', f)}</td><td>${cell('R', f)}</td><td>${sign(gains.L[f])}</td><td>${sign(gains.R[f])}</td></tr>`; });
-    html += `<tr><td></td><td>Overall level</td><td></td><td></td><td>${pre.L} dB</td><td>${pre.R} dB</td></tr>`;
-    $('table').innerHTML = html;
-  }
+  renderPitchTable(gains, pre);
   // Silent rounds check for guessing: some rounds play nothing, and a "heard" there means a guess.
   const n = results.catchTrials, fa = results.falseAlarms;
   const check = !n ? '' : fa === 0
@@ -555,6 +549,28 @@ function renderResults(now) {
   $('yaml').value = yaml(gains, pre);
   updatePreviewFilters(gains, pre);
   if (APP) saveToApp(now === true);
+}
+
+// The Every pitch table is built once and then updated in place, so a slider being dragged
+// keeps its focus and the page never jumps.
+function renderPitchTable(gains, pre) {
+  const t = $('table');
+  if (!t.rows.length) {
+    const cell = (e, f) => `<input type="range" step="0.5" min="${-FINE_MAX}" max="${FINE_MAX}" data-ear="${e}" data-f="${f}" aria-label="${e === 'L' ? 'Left' : 'Right'} change at ${f} Hz"> <span class="v" id="v${e}${f}"></span>`;
+    let html = '<tr><th>Point</th><th>Pitch</th><th class="L">Left change</th><th class="R">Right change</th><th class="L">Left EQ</th><th class="R">Right EQ</th></tr>';
+    FREQS.forEach((f, i) => { html += `<tr><td>${i + 1}</td><td>${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'}</td><td>${cell('L', f)}</td><td>${cell('R', f)}</td><td id="gL${f}"></td><td id="gR${f}"></td></tr>`; });
+    html += '<tr><td></td><td>Overall level</td><td></td><td></td><td id="preL"></td><td id="preR"></td></tr>';
+    t.innerHTML = html;
+  }
+  for (const e of ['L', 'R']) {
+    for (const f of FREQS) {
+      const a = +(adjust[e][f] || 0);
+      t.querySelector(`input[data-ear="${e}"][data-f="${f}"]`).value = a;
+      $(`v${e}${f}`).textContent = sign(a);
+      $(`g${e}${f}`).textContent = sign(gains[e][f]);
+    }
+    $(`pre${e}`).textContent = pre[e] + ' dB';
+  }
 }
 
 const fmt = v => v == null ? '-' : v.toFixed(0) + ' dB';
@@ -640,7 +656,7 @@ function drawGraph() {
       + `<path d="M${x + 30} ${y - 5} l8 8 m0 -8 l-8 8" stroke="#ffc46b" stroke-width="1.8" stroke-linecap="round"/></g>`;
   }
   svg.innerHTML = s;
-  $('graphReset').classList.toggle('hidden', !['L', 'R'].some(e => Object.values(adjust[e]).some(v => +v)));
+  $('graphReset').disabled = !['L', 'R'].some(e => Object.values(adjust[e]).some(v => +v)); // disabled, not hidden, so nothing below moves
   if (focused) { const n = svg.querySelector(`[data-key="${focused}"]`); if (n) n.focus(); }
 }
 
@@ -1216,7 +1232,6 @@ function isComplete() { return countDone() === 2 * ORDER.length; }
 $('graphReset').onclick = () => { adjust = { L: {}, R: {} }; renderResults(); };
 // ---------- Simple and Advanced ----------
 let view = 'simple'; // 'simple' or 'advanced'
-var forceTable = false; // set when a typed value changes, so the table redraws even while focused
 function setMode(m, persist) {
   view = m === 'advanced' ? 'advanced' : 'simple';
   document.body.classList.toggle('advanced', view === 'advanced');
@@ -1231,11 +1246,10 @@ $('modeSeg').addEventListener('click', evt => { const b = evt.target.closest('bu
 $('howToBtn').onclick = () => $('howto').showModal();
 $('howToClose').onclick = () => $('howto').close();
 $('howto').addEventListener('click', evt => { if (evt.target === $('howto')) $('howto').close(); }); // click outside closes
-$('table').addEventListener('change', evt => {
+$('table').addEventListener('input', evt => { // live, so you hear each step while dragging
   const i = evt.target.closest('input[data-ear]'); if (!i) return;
-  const v = Math.max(-FINE_MAX, Math.min(FINE_MAX, Math.round((+i.value || 0) * 2) / 2));
-  adjust[i.dataset.ear][+i.dataset.f] = v;
-  forceTable = true; renderResults();
+  adjust[i.dataset.ear][+i.dataset.f] = +i.value;
+  renderResults();
 });
 let tuningOn = true;
 function showTuning(on) { tuningOn = on; if (!on) bypass = false; if ($('micGo')) syncListen(); }
