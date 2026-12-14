@@ -65,6 +65,8 @@ Laptop speakers are small and uneven. Crystal Spectrum can play tones through ea
 
 **Advanced** lets you shape each pitch yourself. Drag any point on the curve, for both ears or just one, type exact values, set the left-right balance and re-check a single pitch. The **How to** guide explains what each point controls, such as "S and T sounds" or "bass body". If a reading looks wrong, Crystal Spectrum flags it so you can test that pitch again.
 
+![Advanced view with a slider for each pitch and ear](docs/advanced.png)
+
 ### Private
 
 Everything happens on your Mac. Crystal Spectrum doesn't use the internet, doesn't need an account, and keeps your results in a folder on your Mac.
