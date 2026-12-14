@@ -111,9 +111,16 @@
   dialog#howto .head h2 { margin:0; }
   dialog#howto .body { padding:8px 24px 24px; }
   dialog#howto h3 { font-size:16px; margin:20px 0 8px; color:#d6dbff; }
+  /* Every number that changes while dragging has a fixed width, so nothing beside it moves. */
+  #table { font-variant-numeric:tabular-nums; }
   #table th, #table td { white-space:nowrap; }
   #table input[type=range] { width:96px; vertical-align:middle; }
-  #table .v { display:inline-block; min-width:58px; text-align:right; font-variant-numeric:tabular-nums; }
+  #table .v { display:inline-block; width:62px; text-align:right; }
+  /* Fixed layout: column widths come from the header row, never from the numbers below it. */
+  #table { table-layout:fixed; width:100%; }
+  #table th:nth-child(1) { width:56px; } #table th:nth-child(2) { width:84px; }
+  #table th:nth-child(5), #table th:nth-child(6) { width:84px; }
+  #strengthVal, #balanceVal { display:inline-block; width:88px; font-variant-numeric:tabular-nums; }
   #graphReset:disabled { opacity:.35; cursor:default; }
   @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
 </style>
