@@ -170,9 +170,9 @@
 
   <section class="card hidden browser-only" id="export">
     <h2>5. Use it on the Mac</h2>
-    <label style="margin-bottom:12px">Headphone name <input type="text" id="device" value="Px8"></label>
+    <label style="margin-bottom:12px">Headphone name <input type="text" id="device" value="" placeholder="As shown in Sound settings"></label>
     <div class="row"><button class="primary" id="download">Download EQ file</button><button id="copy">Copy</button></div>
-    <p class="muted" style="margin-top:12px">Click <b>Copy</b>, then run <code>~/code/headphone-tuner/tune-on.sh</code> in Terminal. It reads the EQ from the clipboard.</p>
+    <p class="muted" style="margin-top:12px">This is a <a href="https://github.com/HEnquist/camilladsp">CamillaDSP</a> config for your headphones. The easiest way to use it is the Ear Tuner Mac app, which runs the test and the tuning for you from the menu bar.</p>
     <textarea id="yaml" readonly></textarea>
   </section>
 </main>
@@ -613,7 +613,7 @@ function renderSpikes() {
 
 // ---------- Export ----------
 function yaml(gains, pre) {
-  const dev = ($('device').value || 'Px8').replace(/"/g, '');
+  const dev = ($('device').value || 'Headphones').replace(/"/g, '');
   let out = `# Ear Tuner EQ, made ${new Date().toISOString().slice(0, 10)}, strength ${$('strength').value}%\n`;
   const rate = (PROFILE && PROFILE.rate) || 44100;
   // Rate adjust keeps BlackHole and the output device's clocks in step, so long sessions never click.
