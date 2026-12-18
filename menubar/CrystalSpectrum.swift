@@ -4,6 +4,7 @@
 // Needs macOS 14.2 for process taps and the System Audio Recording permission, never the microphone.
 import Cocoa
 import CoreAudio
+import IOBluetooth
 import WebKit
 import ServiceManagement
 import os
@@ -456,32 +457,89 @@ final class Engine {
     }
 }
 
+// MARK: - Bluetooth
+
+/// A paired Bluetooth headphone or speaker that is off or not connected, so it has no sound output yet.
+struct PairedAudioDevice {
+    let name: String
+    let address: String        // as IOBluetooth writes it: ec-66-d1-bc-2a-19
+    /// The output's Core Audio UID once it connects: macOS names a Bluetooth output after its address.
+    var outputUID: String { address.uppercased() + ":output" }
+}
+
+enum Bluetooth {
+    /// Paired audio devices whose sound output is not in the list, so the menu can offer to connect them.
+    static func disconnectedAudio(present outputUIDs: Set<String>) -> [PairedAudioDevice] {
+        let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
+        return paired.compactMap { d -> PairedAudioDevice? in
+            guard d.deviceClassMajor == kBluetoothDeviceClassMajorAudio,
+                  let address = d.addressString, let name = d.nameOrAddress else { return nil }
+            let device = PairedAudioDevice(name: name, address: address)
+            return outputUIDs.contains(device.outputUID) ? nil : device
+        }.sorted { $0.name < $1.name }
+    }
+}
+
+/// Receives IOBluetooth's answer to a connection request, on the main thread.
+final class BluetoothConnector: NSObject {
+    private let done: (Bool) -> Void
+    private var device: IOBluetoothDevice?
+
+    init(done: @escaping (Bool) -> Void) { self.done = done }
+
+    /// Starts connecting. Returns false if the request could not even start.
+    func connect(address: String) -> Bool {
+        guard let d = IOBluetoothDevice(addressString: address) else { return false }
+        device = d
+        return d.openConnection(self) == kIOReturnSuccess
+    }
+
+    @objc func connectionComplete(_ device: IOBluetoothDevice!, status: IOReturn) {
+        done(status == kIOReturnSuccess)
+    }
+}
+
 // MARK: - Menu rows
 
-/// A menu row with a tick, an icon, a name, a status line and a gear button.
+/// A menu row with a tick, an icon, a name, a status line and, for a connected device, a settings button.
 final class DeviceRow: NSView {
-    let device: OutputDevice
+    let name: String
+    let isSpeakers: Bool
     let selected: Bool
     let status: String
+    let dimmed: Bool
     let onSelect: () -> Void
-    let onSettings: () -> Void
-    /// The settings icon's click area. It is drawn in draw() like the device icon: an NSButton subview in a menu row
-    /// was not shown reliably.
-    private let gearRect = NSRect(x: 280 - 40, y: 6, width: 30, height: 28)
+    let onSettings: (() -> Void)?
+    private let settingsTip: String?
+    /// The settings icon's click area, at the row's right edge. It is drawn in draw() like the device icon: an NSButton
+    /// subview in a menu row was not shown reliably.
+    private var gearRect: NSRect { NSRect(x: bounds.maxX - 40, y: 6, width: 30, height: 28) }
 
-    init(device: OutputDevice, selected: Bool, status: String, onSelect: @escaping () -> Void, onSettings: @escaping () -> Void) {
-        self.device = device; self.selected = selected; self.status = status
-        self.onSelect = onSelect; self.onSettings = onSettings
+    init(name: String, isSpeakers: Bool, selected: Bool, status: String, dimmed: Bool = false, settingsTip: String? = nil,
+         onSelect: @escaping () -> Void, onSettings: (() -> Void)?) {
+        self.name = name; self.isSpeakers = isSpeakers; self.selected = selected; self.status = status; self.dimmed = dimmed
+        self.onSelect = onSelect; self.onSettings = onSettings; self.settingsTip = settingsTip
         super.init(frame: NSRect(x: 0, y: 0, width: 280, height: 40))
-        addToolTip(gearRect, owner: Store.hasEQ(device.uid) ? "Fine tune" as NSString : "Set up" as NSString, userData: nil)
-        setAccessibilityLabel(device.name)
+        autoresizingMask = [.width] // the menu is as wide as its widest item: stretch to it
+        setAccessibilityLabel(name)
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        removeAllToolTips()
+        if onSettings != nil, let settingsTip { addToolTip(gearRect, owner: settingsTip as NSString, userData: nil) }
+    }
+
+    convenience init(device: OutputDevice, selected: Bool, status: String, onSelect: @escaping () -> Void, onSettings: @escaping () -> Void) {
+        self.init(name: device.name, isSpeakers: device.isSpeakers, selected: selected, status: status,
+                  settingsTip: Store.hasEQ(device.uid) ? "Fine tune" : "Set up", onSelect: onSelect, onSettings: onSettings)
     }
     required init?(coder: NSCoder) { fatalError() }
 
     override func mouseUp(with event: NSEvent) {
         let onGear = gearRect.insetBy(dx: -4, dy: -4).contains(convert(event.locationInWindow, from: nil))
         enclosingMenuItem?.menu?.cancelTracking()
-        onGear ? onSettings() : onSelect()
+        if onGear, let onSettings { onSettings() } else { onSelect() }
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -490,9 +548,9 @@ final class DeviceRow: NSView {
             NSColor.selectedContentBackgroundColor.setFill()
             NSBezierPath(roundedRect: bounds.insetBy(dx: 5, dy: 1), xRadius: 4, yRadius: 4).fill()
         }
-        let ink: NSColor = lit ? .white : .labelColor
-        let faint: NSColor = lit ? NSColor.white.withAlphaComponent(0.8) : .secondaryLabelColor
-        if let g = NSImage(systemSymbolName: "slider.horizontal.3", accessibilityDescription: "Settings")?
+        let ink: NSColor = lit ? .white : dimmed ? .secondaryLabelColor : .labelColor
+        let faint: NSColor = lit ? NSColor.white.withAlphaComponent(0.8) : dimmed ? .tertiaryLabelColor : .secondaryLabelColor
+        if onSettings != nil, let g = NSImage(systemSymbolName: "slider.horizontal.3", accessibilityDescription: "Settings")?
             .withSymbolConfiguration(.init(pointSize: 14, weight: .regular).applying(.init(paletteColors: [faint]))) {
             let sz = g.size
             g.draw(in: NSRect(x: gearRect.midX - sz.width / 2, y: gearRect.midY - sz.height / 2, width: sz.width, height: sz.height))
@@ -500,12 +558,12 @@ final class DeviceRow: NSView {
         if selected {
             ("✓" as NSString).draw(at: NSPoint(x: 12, y: 12), withAttributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: ink])
         }
-        let symbol = device.isSpeakers ? "laptopcomputer" : "headphones"
+        let symbol = isSpeakers ? "laptopcomputer" : "headphones"
         if let img = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 14, weight: .regular).applying(.init(paletteColors: [ink]))) {
             img.draw(in: NSRect(x: 30, y: 12, width: 20, height: 16))
         }
-        (device.name as NSString).draw(at: NSPoint(x: 58, y: 20), withAttributes: [.font: NSFont.menuFont(ofSize: 13), .foregroundColor: ink])
+        (name as NSString).draw(at: NSPoint(x: 58, y: 20), withAttributes: [.font: NSFont.menuFont(ofSize: 13), .foregroundColor: ink])
         (status as NSString).draw(at: NSPoint(x: 58, y: 5), withAttributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: faint])
     }
 }
@@ -524,6 +582,8 @@ final class SwitchRow: NSView {
         sw.target = target; sw.action = action
         sw.sizeToFit()
         sw.frame.origin = NSPoint(x: 280 - 14 - sw.frame.width, y: (34 - sw.frame.height) / 2)
+        sw.autoresizingMask = [.minXMargin] // stays at the right edge when the menu is wider
+        autoresizingMask = [.width]
         addSubview(sw)
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -543,6 +603,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
     private var expectedDefault: AudioDeviceID = 0
     private var lastError: String?
     private var askedPermission = false
+    private var bluetoothConnector: BluetoothConnector?
+    private var connectingAddress: String?  // a paired Bluetooth device the user clicked, while it connects
+    private var connectAttempt = 0          // bumped on cancel, so a late answer from an old attempt is ignored
 
     func applicationDidFinishLaunching(_ note: Notification) {
         let firstRun = !FileManager.default.fileExists(atPath: Store.settingsURL.path)
@@ -688,7 +751,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
         let header = NSMenuItem(title: "Output", action: nil, keyEquivalent: ""); header.isEnabled = false
         menu.addItem(header)
         let current = currentDevice()
-        for d in Audio.outputs() {
+        let outputs = Audio.outputs()
+        for d in outputs {
             let tuned = Store.hasEQ(d.uid)
             let status: String
             if !tuned { status = "Not set up yet" }
@@ -698,6 +762,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
             item.view = DeviceRow(device: d, selected: d.uid == current?.uid, status: status,
                                   onSelect: { [weak self] in self?.select(d) },
                                   onSettings: { [weak self] in self?.openSettings(d) })
+            menu.addItem(item)
+        }
+        // Paired headphones that are off or not connected: a click connects them and makes them the output.
+        for b in Bluetooth.disconnectedAudio(present: Set(outputs.map(\.uid))) {
+            let connecting = connectingAddress == b.address
+            let item = NSMenuItem()
+            item.view = DeviceRow(name: b.name, isSpeakers: false, selected: false,
+                                  status: connecting ? "Connecting…" : "Not connected · click to connect", dimmed: true,
+                                  onSelect: { [weak self] in self?.connectBluetooth(b) }, onSettings: nil)
             menu.addItem(item)
         }
         menu.addItem(.separator())
@@ -723,6 +796,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
     }
 
     private func select(_ d: OutputDevice) {
+        if let pending = connectingAddress, PairedAudioDevice(name: "", address: pending).outputUID != d.uid { cancelBluetoothConnect() }
         let wasRunning = engine.isRunning
         settings.selectedUID = d.uid; Store.save(settings)
         lastError = nil
@@ -734,6 +808,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, WKScri
     /// An open settings window always shows the device that is playing: switching the output swaps it in place.
     private func followWindow(_ d: OutputDevice) {
         if window != nil, windowUID != d.uid { openSettings(d) }
+    }
+
+    /// Connects a paired Bluetooth device, then makes its output the chosen one as soon as macOS adds it.
+    /// Clicking another device meanwhile cancels this one.
+    private func connectBluetooth(_ b: PairedAudioDevice) {
+        if connectingAddress == b.address { return }
+        cancelBluetoothConnect()
+        connectingAddress = b.address
+        lastError = nil
+        let attempt = connectAttempt
+        let connector = BluetoothConnector { [weak self] ok in
+            guard let self, attempt == self.connectAttempt else { return }
+            self.bluetoothConnector = nil
+            if ok { self.waitForOutput(b, attempt: attempt, triesLeft: 30) }
+            else { self.connectingAddress = nil; self.lastError = "\(b.name) did not connect. Is it switched on?" }
+        }
+        bluetoothConnector = connector
+        if !connector.connect(address: b.address) {
+            bluetoothConnector = nil; connectingAddress = nil
+            lastError = "\(b.name) did not connect. Is Bluetooth on?"
+        }
+    }
+
+    /// Drops a pending connection and closes its link, so macOS does not switch the sound to it a moment later.
+    private func cancelBluetoothConnect() {
+        guard let address = connectingAddress else { return }
+        connectAttempt += 1
+        connectingAddress = nil
+        bluetoothConnector = nil
+        IOBluetoothDevice(addressString: address)?.closeConnection()
+    }
+
+    /// The link comes up before the sound output does: check every half second for up to 15 seconds.
+    private func waitForOutput(_ b: PairedAudioDevice, attempt: Int, triesLeft: Int) {
+        guard attempt == connectAttempt else { return }
+        if let d = Audio.outputs().first(where: { $0.uid == b.outputUID }) {
+            connectingAddress = nil
+            select(d)
+        } else if triesLeft > 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                self?.waitForOutput(b, attempt: attempt, triesLeft: triesLeft - 1)
+            }
+        } else {
+            connectingAddress = nil
+            lastError = "\(b.name) connected but its sound output did not appear."
+        }
     }
 
     @objc private func toggleLogin() {

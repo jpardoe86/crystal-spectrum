@@ -8,7 +8,7 @@ APP="${1:-$HOME/Applications/Crystal Spectrum.app}"
 BUILD="$HERE/build"
 mkdir -p "$BUILD"
 for arch in arm64 x86_64; do
-  swiftc -O -target "$arch-apple-macos14.2" -o "$BUILD/CrystalSpectrum-$arch" "$HERE/CrystalSpectrum.swift" -framework Cocoa -framework WebKit -framework CoreAudio -framework AudioToolbox -framework ServiceManagement
+  swiftc -O -target "$arch-apple-macos14.2" -o "$BUILD/CrystalSpectrum-$arch" "$HERE/CrystalSpectrum.swift" -framework Cocoa -framework WebKit -framework CoreAudio -framework AudioToolbox -framework ServiceManagement -framework IOBluetooth
 done
 lipo -create "$BUILD/CrystalSpectrum-arm64" "$BUILD/CrystalSpectrum-x86_64" -output "$BUILD/CrystalSpectrum"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"

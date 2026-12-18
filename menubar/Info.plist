@@ -8,11 +8,12 @@
   <key>CFBundleExecutable</key><string>CrystalSpectrum</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleVersion</key><string>14</string>
-  <key>CFBundleShortVersionString</key><string>1.6.2</string>
+  <key>CFBundleVersion</key><string>15</string>
+  <key>CFBundleShortVersionString</key><string>1.7.0</string>
   <key>LSMinimumSystemVersion</key><string>14.2</string>
   <key>LSUIElement</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>Only when you choose to auto-tune your speakers: Crystal Spectrum listens with the microphone to tones it plays, for about 40 seconds, then stops.</string>
+  <key>NSBluetoothAlwaysUsageDescription</key><string>Crystal Spectrum lists your paired Bluetooth headphones in its menu, so one click connects them and plays through them.</string>
   <key>NSAudioCaptureUsageDescription</key><string>Crystal Spectrum passes your Mac's sound through your tuning before it reaches your headphones or speakers. Nothing is recorded or sent anywhere.</string>
 </dict>
 </plist>

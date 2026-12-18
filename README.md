@@ -41,6 +41,8 @@ That's it. Each pair of headphones and your laptop speakers get their own test a
 
 Click the ear icon to see your headphones and speakers in a list. Pick one and your sound moves there straight away, with its own tuning. No more digging through **System Settings > Sound** to change where your sound plays.
 
+Paired Bluetooth headphones show in the list even when they are not connected. Switch them on, click their name, and Crystal Spectrum connects them and plays through them. No trip to the Bluetooth menu first.
+
 <p align="center"><img src="docs/menu.png" width="320" alt="The Crystal Spectrum menu: tuning on, choose headphones or speakers"></p>
 
 ### A real hearing test, one ear at a time
